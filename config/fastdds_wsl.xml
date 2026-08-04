@@ -1,0 +1,57 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- WSL2 mirrored-mode profile:
+     - restrict Fast DDS to the LAN interface (eth1) and loopback,
+       keeping it away from the mirrored VPN adapter
+     - add the Raspberry Pi as a unicast initial peer so discovery works
+       even though multicast does not cross the Hyper-V boundary
+     NOTE: element order inside <rtps> must follow the Fast DDS XSD:
+     builtin -> userTransports -> useBuiltinTransports -->
+<profiles xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">
+  <transport_descriptors>
+    <transport_descriptor>
+      <transport_id>udp_lan_only</transport_id>
+      <type>UDPv4</type>
+      <!-- probe up to 32 participants per initial-peer address; the default (4)
+           makes discovery of freshly started local nodes fail once several
+           participants are already running. NOTE: XSD order requires this
+           BEFORE interfaceWhiteList. -->
+      <maxInitialPeersRange>32</maxInitialPeersRange>
+      <interfaceWhiteList>
+        <address>192.168.40.229</address>
+        <address>127.0.0.1</address>
+      </interfaceWhiteList>
+    </transport_descriptor>
+    <transport_descriptor>
+      <transport_id>shm_local</transport_id>
+      <type>SHM</type>
+    </transport_descriptor>
+  </transport_descriptors>
+  <participant profile_name="wsl_lan" is_default_profile="true">
+    <rtps>
+      <builtin>
+        <initialPeersList>
+          <locator>
+            <udpv4>
+              <address>192.168.40.84</address>
+            </udpv4>
+          </locator>
+          <locator>
+            <udpv4>
+              <address>127.0.0.1</address>
+            </udpv4>
+          </locator>
+          <locator>
+            <udpv4>
+              <address>192.168.40.229</address>
+            </udpv4>
+          </locator>
+        </initialPeersList>
+      </builtin>
+      <userTransports>
+        <transport_id>udp_lan_only</transport_id>
+        <transport_id>shm_local</transport_id>
+      </userTransports>
+      <useBuiltinTransports>false</useBuiltinTransports>
+    </rtps>
+  </participant>
+</profiles>

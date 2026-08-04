@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# colcon / ROS 2 build artifacts
+build/
+install/
+log/
+
+# Secrets & local config
+.env
+.env.*
+*.pem
+*.key
+
+# YOLO weights (24MB — see README for download instructions)
+*.weights
+
+# rosbag recordings
+*.db3
+bags/
