@@ -1,0 +1,223 @@
+<title>対話で学ぶROS入門 — 先生と生徒の7つの問答</title>
+<style>
+:root {
+  --paper: #f6f8f9; --ink: #1c2830; --ink-soft: #4c5b66; --line: #d3dade;
+  --panel: #ffffff; --accent: #0e7c86; --accent-ink: #0a5f67;
+  --student-bg: #eef3f5; --teacher-edge: #0e7c86;
+  --warn-bg: #fdf6e8; --warn-edge: #c98a1b;
+  --code-bg: #14202a; --code-ink: #cfe3dd; --code-accent: #6fd3c3;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #10171d; --ink: #d9e2e8; --ink-soft: #93a4af; --line: #2b3a44;
+    --panel: #17222b; --accent: #45b8bf; --accent-ink: #6fd0d6;
+    --student-bg: #1b2733; --teacher-edge: #45b8bf;
+    --warn-bg: #2a2416; --warn-edge: #d9a13c;
+    --code-bg: #0b1218; --code-ink: #c5d9d3; --code-accent: #63c9b9;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #10171d; --ink: #d9e2e8; --ink-soft: #93a4af; --line: #2b3a44;
+  --panel: #17222b; --accent: #45b8bf; --accent-ink: #6fd0d6;
+  --student-bg: #1b2733; --teacher-edge: #45b8bf;
+  --warn-bg: #2a2416; --warn-edge: #d9a13c;
+  --code-bg: #0b1218; --code-ink: #c5d9d3; --code-accent: #63c9b9;
+}
+:root[data-theme="light"] {
+  --paper: #f6f8f9; --ink: #1c2830; --ink-soft: #4c5b66; --line: #d3dade;
+  --panel: #ffffff; --accent: #0e7c86; --accent-ink: #0a5f67;
+  --student-bg: #eef3f5; --teacher-edge: #0e7c86;
+  --warn-bg: #fdf6e8; --warn-edge: #c98a1b;
+  --code-bg: #14202a; --code-ink: #cfe3dd; --code-accent: #6fd3c3;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font-family: "Hiragino Sans", "Noto Sans CJK JP", "Noto Sans JP", "Yu Gothic UI", "Meiryo", sans-serif;
+  line-height: 1.9; font-size: 16px;
+}
+.wrap { max-width: 44em; margin: 0 auto; padding: 0 1.25rem 5rem; }
+header.hero { border-bottom: 1px solid var(--line); padding: 3.2rem 0 1.8rem; margin-bottom: 2rem; }
+.eyebrow { font-family: ui-monospace, Menlo, monospace; font-size: .72rem; letter-spacing: .14em; text-transform: uppercase; color: var(--accent); margin: 0 0 .8rem; }
+h1 { font-size: clamp(1.6rem, 4.5vw, 2.2rem); line-height: 1.35; margin: 0 0 .7rem; font-weight: 700; text-wrap: balance; }
+.lede { color: var(--ink-soft); margin: 0 0 1.2rem; }
+.meta { display: flex; flex-wrap: wrap; gap: .5rem; }
+.meta span { font-family: ui-monospace, Menlo, monospace; font-size: .72rem; border: 1px solid var(--line); border-radius: 3px; padding: .2rem .55rem; color: var(--ink-soft); background: var(--panel); }
+nav.toc { margin: 0 0 2.6rem; }
+nav.toc ol { margin: 0; padding: 0; list-style: none; display: grid; gap: .35rem; }
+nav.toc a { display: block; padding: .35rem .6rem; border-left: 2px solid var(--line); color: var(--ink); text-decoration: none; font-size: .9rem; }
+nav.toc a:hover, nav.toc a:focus-visible { border-left-color: var(--accent); color: var(--accent-ink); }
+nav.toc .n { font-family: ui-monospace, Menlo, monospace; font-size: .72rem; color: var(--accent); margin-right: .45em; }
+section { margin: 0 0 3rem; }
+h2 { font-size: 1.25rem; line-height: 1.45; margin: 0 0 1.2rem; padding-top: 1.8rem; border-top: 1px solid var(--line); text-wrap: balance; }
+h2 .n { font-family: ui-monospace, Menlo, monospace; font-size: .78rem; color: var(--accent); display: block; letter-spacing: .1em; margin-bottom: .3rem; }
+p { margin: 0 0 1rem; }
+strong { color: var(--accent-ink); }
+/* dialogue */
+.q, .a { border-radius: 8px; padding: .9rem 1.15rem; margin: 0 0 .9rem; }
+.q { background: var(--student-bg); margin-right: 2.2rem; }
+.a { background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--teacher-edge); margin-left: 2.2rem; }
+.q p, .a p { margin: 0 0 .6rem; }
+.q p:last-child, .a p:last-child { margin: 0; }
+.who { font-size: .72rem; font-weight: 700; letter-spacing: .1em; display: block; margin-bottom: .35rem; }
+.q .who { color: var(--ink-soft); }
+.a .who { color: var(--accent); }
+.column { background: var(--warn-bg); border-left: 3px solid var(--warn-edge); border-radius: 0 6px 6px 0; padding: .85rem 1.1rem; margin: 1.2rem 0; font-size: .92rem; }
+.column .col-label { font-family: ui-monospace, Menlo, monospace; font-size: .68rem; letter-spacing: .12em; display: block; margin-bottom: .3rem; color: var(--warn-edge); font-weight: 700; }
+.column p { margin: 0 0 .5rem; }
+.column p:last-child { margin: 0; }
+.tbl { overflow-x: auto; margin: 1rem 0 1.2rem; }
+table { border-collapse: collapse; width: 100%; font-size: .88rem; background: var(--panel); }
+th, td { border: 1px solid var(--line); padding: .5rem .7rem; text-align: left; vertical-align: top; }
+th { background: color-mix(in srgb, var(--accent) 8%, var(--panel)); font-weight: 600; }
+td code, p code, li code { font-family: ui-monospace, Menlo, monospace; font-size: .85em; background: color-mix(in srgb, var(--accent) 10%, var(--paper)); padding: .1em .35em; border-radius: 3px; }
+pre { background: var(--code-bg); color: var(--code-ink); border-radius: 6px; padding: 1rem 1.2rem; overflow-x: auto; font-size: .8rem; line-height: 1.75; margin: .6rem 0 1rem; font-family: ui-monospace, Menlo, monospace; }
+pre .c { color: #7d95a3; }
+pre .a2 { color: var(--code-accent); }
+figure { margin: 1.3rem 0 1.5rem; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 1rem .9rem .6rem; }
+figure svg { display: block; max-width: 100%; height: auto; margin: 0 auto; color: var(--ink); }
+figcaption { font-size: .82rem; color: var(--ink-soft); text-align: center; margin-top: .6rem; padding-top: .5rem; border-top: 1px dashed var(--line); }
+ul, ol.plain { margin: 0 0 1rem; padding-left: 1.4em; }
+li { margin-bottom: .3rem; }
+footer { border-top: 1px solid var(--line); padding-top: 1.2rem; font-size: .8rem; color: var(--ink-soft); }
+a { color: var(--accent-ink); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+
+<div class="wrap">
+
+<header class="hero">
+  <p class="eyebrow">Dialogue Primer / Robot Operating System</p>
+  <h1>対話で学ぶROS入門<br>— 先生と生徒の7つの問答</h1>
+  <p class="lede">ロボット開発の業界標準「ROS 2」を、予備知識ゼロの生徒と先生の対話で学ぶ入門書。実際にROSを2日間学んだ社員が本当に投げた質問をもとに構成しているため、「初学者が本当につまずく場所」だけを通る最短路になっています。</p>
+  <div class="meta">
+    <span>対象: プログラミング経験は少しあればOK</span>
+    <span>読了目安 20分</span>
+    <span>ROS 2 Humble 準拠</span>
+  </div>
+</header>
+
+<nav class="toc" aria-label="目次">
+  <ol>
+    <li><a href="#d1"><span class="n">第1話</span>ROSって、OSなの?</a></li>
+    <li><a href="#d2"><span class="n">第2話</span>普通にプログラムを書くのと何が違うの?</a></li>
+    <li><a href="#d3"><span class="n">第3話</span>ノードってそれぞれ勝手に動いてるの?</a></li>
+    <li><a href="#d4"><span class="n">第4話</span>真ん中に「ROS本体」がいるんでしょ?</a></li>
+    <li><a href="#d5"><span class="n">第5話</span>ソースコードはどうやってROSとつながるの?</a></li>
+    <li><a href="#d6"><span class="n">第6話</span>spinで生かし続ける、ってどういうこと?</a></li>
+    <li><a href="#d7"><span class="n">第7話</span>ロボットがないのにロボット開発できるの?</a></li>
+    <li><a href="#d8"><span class="n">終章</span>実際に2日でどこまで行けたか(実録)</a></li>
+  </ol>
+</nav>
+
+<section id="d1">
+  <h2><span class="n">第1話</span>ROSって、OSなの?</h2>
+  <div class="q"><span class="who">🧑‍💻 生徒</span><p>ロボットOS(ROS)を調査しろと言われました。OSってことは、WindowsとかLinuxの仲間ですか?</p></div>
+  <div class="a"><span class="who">🤖 先生</span><p>名前が最大のひっかけです。ROS(Robot Operating System)は<strong>OSではありません</strong>。実体は、Linuxの上にインストールして使う「ロボット開発用のフレームワーク」— つまり<strong>通信の仕組み+開発ツール+世界中の完成部品(パッケージ)の集まり</strong>です。</p></div>
+  <div class="q"><span class="who">🧑‍💻 生徒</span><p>じゃあ何のためにあるんですか?</p></div>
+  <div class="a"><span class="who">🤖 先生</span><p>ロボットは「カメラで見る」「地図を作る」「モーターを回す」など多数のプログラムが同時に連携して動きます。ROSはこの<strong>プログラム同士のつなぎ方を世界共通規格にした</strong>んです。規格が共通だから、他人が作った部品 — 自律移動のNav2、アーム制御のMoveIt、各社センサーのドライバ — を「挿すだけ」で組み合わせられる。USB規格のおかげでどのメーカーのマウスも挿すだけで動く、あの状態をロボットソフトで実現したものだと思ってください。</p></div>
+  <div class="q"><span class="who">🧑‍💻 生徒</span><p>似た言葉でRTOSというのも聞きました。</p></div>
+  <div class="a"><span class="who">🤖 先生</span><p>いい質問。RTOS(リアルタイムOS)は<strong>本物のOSの一種</strong>で、「この処理を必ず1ミリ秒以内に実行する」という時間保証に特化したものです。整理すると: OSとRTOSは「土台」の仲間、ROSは土台の上に載る「道具箱」。比較の軸がそもそも違います。実際のロボットでは、賢い処理(認識・計画)はLinux+ROS、時間厳守の処理(モーター制御)はRTOSを積んだマイコン、と<strong>両方を役割分担で併用</strong>するのが定石です。</p></div>
+  <div class="column"><span class="col-label">補足メモ</span><p>ROSにはROS 1とROS 2があり、ROS 1は2025年5月にサポート終了。<strong>新規はROS 2一択</strong>です。ネット記事は古いROS 1情報が多いので、「roscore」「catkin」という単語が出てきたら古い記事だと判断してください(ROS 2では「ros2 run」「colcon」)。</p></div>
+</section>
+
+<section id="d2">
+  <h2><span class="n">第2話</span>普通にプログラムを書くのと何が違うの?</h2>
+  <div class="q"><span class="who">🧑‍💻 生徒</span><p>正直ピンときません。ロボットなんて、センサーを読んでモーターを回すループを1本書けば動きますよね?</p></div>
+  <div class="a"><span class="who">🤖 先生</span><p>その通り、<strong>動きます</strong>。小さいうちはそれで全く問題ない。問題は育ててからです。カメラを追加したらループが重くなって制御まで遅くなる。センサーを別メーカーに替えたら読み取りと判断のコードが絡み合っていて大改修。「なぜ壁にぶつかった?」を調べようにもその瞬間のセンサー値は消えている。全機能が1本に密結合していると、変更のたびに全体が揺れるんです。</p></div>
+  <div class="q"><span class="who">🧑‍💻 生徒</span><p>ROSだとどうなるんですか?</p></div>
+  <div class="a"><span class="who">🤖 先生</span><p>機能ごとに<strong>独立した小さなプログラム(ノード)</strong>に分けて、「トピック」という掲示板を介してデータを流します。カメラノードは画像を掲示板 <code>/image_raw</code> に貼るだけ。認識ノードはそれを読むだけ。互いに相手が誰かを知りません。だから — カメラの機種変更は該当ノードの差し替えだけ、機能追加は新ノードを起動するだけ、不具合調査は <code>ros2 bag record</code> で全データを録画して何度でも再生。<strong>「ゼロから作る」開発が「部品を組み合わせて差分だけ作る」開発に変わる</strong>のが本質です。</p></div>
+  <div class="q"><span class="who">🧑‍💻 生徒</span><p>それって要するに並列処理では? threadingやmultiprocessingと何が違うんですか。</p></div>
+  <div class="a"><span class="who">🤖 先生</span><p>鋭い。同時に動くという点では並列処理そのものです。違いは<strong>つなぎ方が規格化されているか</strong>。自力の並列処理では、キューの配線・再接続・データ形式を全部自分で書き、1つのプログラム・1つのマシン・1つの言語に閉じます。ROSは接続の発見が自動、動いている系に後から部品を追加でき、マシンをまたいでもコード無変更、C++とPythonが混在でき、データ型は世界共通。例えるなら、並列処理は「複数の家電が同時に動く」という事実、ROSは「<strong>コンセントとプラグの規格</strong>」です。</p></div>
+  <div class="column"><span class="col-label">実録より</span><p>この構造の威力は実測で確認済み。静止画で開発した顔検出ノードを、後日ラズパイの実カメラに切り替えた際の変更は<strong>起動引数1つだけ(コード変更ゼロ)</strong>だった。</p></div>
+</section>
+
+<section id="d3">
+  <h2><span class="n">第3話</span>ノードってそれぞれ勝手に動いてるの?</h2>
+  <div class="q"><span class="who">🧑‍💻 生徒</span><p>ノードがそれぞれ独立して動く、というのは、具体的にはどういう状態なんですか?</p></div>
+  <div class="a"><span class="who">🤖 先生</span><p>文字通り<strong>別々のプログラム(OSから見ると別プロセス)</strong>です。ターミナルを3つ開いて、カメラノード、認識ノード、記録ノードをそれぞれ起動するイメージ。<code>ps</code> コマンドで見ると本当に3つのプロセスが並んでいて、CPU使用率も別々に付きます。</p></div>
+  <div class="q"><span class="who">🧑‍💻 生徒</span><p>クラスを6個作って使い回している、みたいな話とはどう関係しますか?</p></div>
+  <div class="a"><span class="who">🤖 先生</span><p>整理しましょう。ソースコードの<strong>クラスは「設計図」</strong>で、起動するたびに<strong>1プロセス=インスタンス1個の「実体」</strong>が生まれます。普通のアプリが「1プロセスの中に複数のクラスを組み合わせ、メソッド呼び出しでつなぐ」のに対し、ROSは「<strong>クラス1個をプロセス1個に隔離し、プロセス間をトピック通信でつなぐ</strong>」。この隔離のおかげで、1つがクラッシュしても他は無傷、それぞれ自分のペース(カメラ30fps、制御100Hz)で回れる、重い処理だけ別マシンに置ける、が実現します。</p></div>
+  <div class="q"><span class="who">🧑‍💻 生徒</span><p>独立してるのに、どうやって協調できるんですか?</p></div>
+  <div class="a"><span class="who">🤖 先生</span><p>会社の組織を想像してください。各担当者(ノード)は自分の仕事を自分のペースでこなし、成果物を社内掲示板(トピック)に貼る。必要な人が勝手にそれを見て自分の仕事に使う。担当者同士は直接会話せず、誰かが休んでも他の業務は止まらず、新しい担当者が増えても既存の人の仕事は変わらない — これがROSの協調です。</p></div>
+</section>
+
+<section id="d4">
+  <h2><span class="n">第4話</span>真ん中に「ROS本体」がいるんでしょ?</h2>
+  <div class="q"><span class="who">🧑‍💻 生徒</span><p>図を描くと、中心にROSというサーバーがいて全ノードがつながる姿を想像します。合ってますか?</p></div>
+  <div class="a"><span class="who">🤖 先生</span><p>半分だけ。旧世代のROS 1にはマスターという中央サーバーが必須で、これが落ちると全体が麻痺する弱点でした。<strong>ROS 2でマスターは廃止</strong>され、中心には誰もいません。各ノードは起動時にネットワークへ「私はここにいます。この掲示板を使います」と一斉放送し、互いの放送を聞き合って、条件の合う相手と<strong>直接1対1でつながります</strong>(DDSという産業標準の通信規格)。</p></div>
+  <div class="q"><span class="who">🧑‍💻 生徒</span><p>じゃあ「ROS」はどこにいるんですか?</p></div>
+  <div class="a"><span class="who">🤖 先生</span><p>ここが面白いところで、ROSの実体は中央のプログラムではなく、<strong>各ノードの中に組み込まれたライブラリ(Pythonならrclpy)と、全員が従う共通規約</strong>です。例えるなら、ROS 1は「受付係のいるオフィス(受付が倒れると来客が誰にも会えない)」、ROS 2は「<strong>名札を付けた立食パーティー</strong>(全員が名札で自己紹介し合い、話したい相手と直接話す。誰が退場しても他の会話は続く)」。ちなみに <code>ros2 topic echo</code> のような確認ツール自身も、覗き見専用のただのノードとしてパーティーに参加しています。</p></div>
+</section>
+
+<section id="d5">
+  <h2><span class="n">第5話</span>ソースコードはどうやってROSとつながるの?</h2>
+  <div class="q"><span class="who">🧑‍💻 生徒</span><p>ノードの中身はPythonですよね。実行は <code>python3 ファイル名</code> じゃないんですか? <code>ros2 run</code> って何者ですか。</p></div>
+  <div class="a"><span class="who">🤖 先生</span><p>実は <code>python3</code> で直接実行<strong>できます</strong>。ROSノードは特別な実行形式ではなく、rclpyをimportしたただのPythonプログラムだからです。<code>ros2 run パッケージ名 実行名</code> は「登録名で検索して起動してくれるランチャー」で、中では結局python3が走ります。価値は<strong>場所と言語の抽象化</strong> — フルパス不要でどこからでも起動でき、自作Pythonも他人のC++も同じ作法で扱える。「ファイルをダブルクリックしに行く」のがpython3直接実行なら、「スタートメニューから名前で起動する」のが <code>ros2 run</code> です。</p></div>
+  <div class="q"><span class="who">🧑‍💻 生徒</span><p>ソースの中でROSに触れているのはどこですか?</p></div>
+  <div class="a"><span class="who">🤖 先生</span><p>驚くほど少なくて、実質この骨格だけです。全ノードが同じ形をしています。</p>
+<pre>class MyNode(Node):
+    def __init__(self):
+        super().__init__('my_node')                    <span class="c"># ROSの世界に参加登録</span>
+        self.create_subscription(Image, '/image_raw',  <span class="c"># 「これを受けたい」の宣言</span>
+                                 <span class="a2">self.on_image</span>, 10)     <span class="c">#   届いたらこの関数を呼んで</span>
+        self.pub = self.create_publisher(Image, '/result', 10)  <span class="c"># 「これを出す」の宣言</span>
+
+    def <span class="a2">on_image</span>(self, msg):     <span class="c"># ← ここだけが各ノードの個性(認識、変換など)</span>
+        result = 何かの処理(msg)
+        self.pub.publish(result)
+
+def main():
+    rclpy.init()
+    rclpy.spin(MyNode())        <span class="c"># インスタンスを1個作り、ROSに制御を渡す</span></pre>
+  <p>注目してほしいのは、<strong>「どのノードとつなぐか」という記述がどこにもない</strong>こと。宣言だけしておけば、接続はDDSが自動でやります。処理本体(<code>on_image</code> の中身)はROSと無関係の普通のPython — AIにコードを書かせる場合も、人間がレビューすべきは宣言部(配線)で、処理の中身は任せてよい、という切り分けができます。</p></div>
+</section>
+
+<section id="d6">
+  <h2><span class="n">第6話</span>spinで生かし続ける、ってどういうこと?</h2>
+  <div class="q"><span class="who">🧑‍💻 生徒</span><p>最後の <code>rclpy.spin(node)</code> が謎です。「ノードを生かし続ける」と言われてもわかりません。</p></div>
+  <div class="a"><span class="who">🤖 先生</span><p>spinを消したらどうなるか考えましょう。Pythonは上から下に実行して、やることがなくなれば終了します。インスタンス生成は一瞬なので、<strong>画像が1枚届く前にプロセスは終了 = ノードは生まれて0.1秒で死にます</strong>。<code>create_subscription</code> は「届いたら呼んでね」という予約をしただけで、誰かがその予約を実行し続けなければ何も起きないんです。</p></div>
+  <div class="q"><span class="who">🧑‍💻 生徒</span><p>spinがその「誰か」なんですね。</p></div>
+  <div class="a"><span class="who">🤖 先生</span><p>そう。spinの中身は概念的にはこの無限ループです:「メッセージが届くのを待つ(ほとんどの時間は寝ている)→ 届いた → 予約表を見て対応する関数を呼ぶ → また待つ」。例えるなら<strong>店番</strong>です。<code>__init__</code> が開店準備(看板=トピック宣言、メニュー=コールバック登録)、spinが店番そのもの。カウンターに座り続け、客(メッセージ)が来たら注文を処理し、また座る。店番が帰ったら、店(インスタンス)は存在しても営業していない。「生かし続ける」とは<strong>①無限ループでプロセスを終了させない ②回っている間だけ予約が実行され続ける</strong>、の2つの意味です。</p></div>
+  <div class="a"><span class="who">🤖 先生</span><p>ついでに言うと、この「自分からは走らず、ループ係に呼んでもらう」構造は<strong>イベント駆動</strong>と呼ばれ、Webサーバー、GUI、JavaScriptなど現代ソフトの至る所にある普遍パターンです。ROSを学ぶと自動的にこれも身につきます。</p></div>
+</section>
+
+<section id="d7">
+  <h2><span class="n">第7話</span>ロボットがないのにロボット開発できるの?</h2>
+  <div class="q"><span class="who">🧑‍💻 生徒</span><p>自走して地図を作るようなロボットらしいことをしたいんですが、モーターも車体もありません。</p></div>
+  <div class="a"><span class="who">🤖 先生</span><p>朗報です。<strong>それを解決する手法こそが実務の標準</strong>なんです。Gazeboという物理シミュレータの仮想空間に、標準ロボットTurtleBot3を出現させます。重要なのは境界線: シミュレータが演じるのは<strong>世界と身体だけ</strong>(床・壁・車輪・仮想LiDAR)。その外側 — 地図を作るSLAM、経路を計画して自走させるNav2 — は<strong>実機に載せるものと同一の本物</strong>です。</p></div>
+  <div class="q"><span class="who">🧑‍💻 生徒</span><p>仮想と本物はどこで切り替わるんですか?</p></div>
+  <div class="a"><span class="who">🤖 先生</span><p>境界は<strong>トピックの線上</strong>にあります。シミュレータは「本物のLiDARと同じ形式で <code>/scan</code>(距離データ)を配信し、本物のモーターと同じように <code>/cmd_vel</code>(速度指令)を受けて車輪を回す」役者を演じている。頭脳側は相手が仮想か実物か<strong>知らないし、知る必要がない</strong>。だから実機を買ってきたら、シミュレータを実機ドライバに差し替えるだけで、開発したソフトはそのまま動きます。「シミュレーションで開発→実機へ」は実際のロボット企業の標準フローで、これを学ぶこと自体が実務スキルです。</p></div>
+</section>
+
+<section id="d8">
+  <h2><span class="n">終章</span>実際に2日でどこまで行けたか(実録)</h2>
+  <p>この対話の元になった学習では、<strong>WSL2のPC+手持ちのRaspberry Pi 4B+USBカメラだけ</strong>で、2日間で以下まで到達した。すべて実測・動作確認済みの記録である。</p>
+  <div class="tbl"><table>
+    <tr><th>日</th><th>到達点</th><th>実測値</th></tr>
+    <tr><td rowspan="4">1日目</td><td>ROS 2導入、トピック通信の基礎体験(turtlesim)</td><td>—</td></tr>
+    <tr><td>自作の画像認識ノード群(エッジ検出・顔検出)を開発</td><td>30fps処理</td></tr>
+    <tr><td>ラズパイ実機セットアップ→PCとの分散接続(カメラ映像を無線区間圧縮転送)</td><td>帯域27.5→0.67MB/s(1/41)</td></tr>
+    <tr><td>YOLO物体検出(80種)をPC側で実行、検出時に自動でスナップショット保存</td><td>21.6fps</td></tr>
+    <tr><td rowspan="3">2日目</td><td>ラズパイを単体の「見守りロボット」化(電源ONで自動起動、systemd)</td><td>再起動後1分・無人で復帰</td></tr>
+    <tr><td>同じ検出をラズパイ単体で実行し負荷比較 → 「エッジは軽量転送、推論はPC」の設計根拠を実証</td><td>Pi単体0.9fps vs PC21.6fps</td></tr>
+    <tr><td>シミュレーションで自律移動: SLAMで地図生成→Nav2で自律走行(経由地11箇所)</td><td>地図8,496セルを全自動生成</td></tr>
+  </table></div>
+  <div class="column"><span class="col-label">初学者への3つの助言(実体験から)</span>
+    <p><strong>① 環境構築の罠は「バージョン」に集中する。</strong>python3の既定バージョン、対応OSの選択、ROS 1の古い記事。ハマったらまずバージョン不一致を疑う。</p>
+    <p><strong>② 困ったら覗く。</strong><code>ros2 topic list</code>(何が流れているか)、<code>ros2 topic echo</code>(中身)、<code>rqt_graph</code>(接続図)。ROSは動いている系を外から観察する道具が最初から揃っており、これが最大の学習ツール。</p>
+    <p><strong>③ 実機がなくても始められる。</strong>静止画配信ノードやシミュレータを入力源にすれば、認識も自律走行も先に開発できる。実機は後から「差し替える」だけ。</p>
+  </div>
+  <p>さらに学ぶには(社内資料):</p>
+  <ul>
+    <li><strong>ROS 2 入門ハンドブック</strong> — 体系的な解説と図解、セットアップ手順、実装記録(全9章)</li>
+    <li><strong>システム・アトラス</strong> — 構成図・ノード配線図・コードリーディングガイド</li>
+    <li><strong>GitHub: masumi82/ros2-camera-vision</strong> — 動くコード一式とエビデンス画像(公開リポジトリ)</li>
+  </ul>
+</section>
+
+<footer>
+  社内学習資料 / 実際の学習対話(2026年8月)をもとに再構成。ROS 2 Humble 準拠。
+</footer>
+
+</div>
