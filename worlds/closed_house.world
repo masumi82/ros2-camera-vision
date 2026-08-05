@@ -1,0 +1,69 @@
+<?xml version="1.0"?>
+<sdf version="1.6">
+  <world name="closed_house">
+    <include><uri>model://ground_plane</uri></include>
+    <include><uri>model://sun</uri></include>
+
+    <!-- Closed 4-room house, 8x6 m. Outer shell has NO openings; interior
+         walls have 1 m doorways. Wall height 0.5 m, thickness 0.15 m. -->
+    <model name="house_walls">
+      <static>true</static>
+
+      <link name="outer_n"><pose>0 3 0.25 0 0 0</pose>
+        <collision name="c"><geometry><box><size>8.3 0.15 0.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>8.3 0.15 0.5</size></box></geometry></visual></link>
+      <link name="outer_s"><pose>0 -3 0.25 0 0 0</pose>
+        <collision name="c"><geometry><box><size>8.3 0.15 0.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>8.3 0.15 0.5</size></box></geometry></visual></link>
+      <link name="outer_w"><pose>-4 0 0.25 0 0 0</pose>
+        <collision name="c"><geometry><box><size>0.15 6.3 0.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.15 6.3 0.5</size></box></geometry></visual></link>
+      <link name="outer_e"><pose>4 0 0.25 0 0 0</pose>
+        <collision name="c"><geometry><box><size>0.15 6.3 0.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.15 6.3 0.5</size></box></geometry></visual></link>
+
+      <!-- vertical divider x=0, doorway at y in [1.0, 2.0]
+           (offset from the horizontal dividers so no T-junction blocks it) -->
+      <link name="div_v_n"><pose>0 2.5 0.25 0 0 0</pose>
+        <collision name="c"><geometry><box><size>0.15 1.0 0.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.15 1.0 0.5</size></box></geometry></visual></link>
+      <link name="div_v_s"><pose>0 -1.0 0.25 0 0 0</pose>
+        <collision name="c"><geometry><box><size>0.15 4.0 0.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.15 4.0 0.5</size></box></geometry></visual></link>
+
+      <!-- west horizontal divider y=0, doorway at x in [-2.5, -1.5] -->
+      <link name="div_w_a"><pose>-3.25 0 0.25 0 0 0</pose>
+        <collision name="c"><geometry><box><size>1.5 0.15 0.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>1.5 0.15 0.5</size></box></geometry></visual></link>
+      <link name="div_w_b"><pose>-0.75 0 0.25 0 0 0</pose>
+        <collision name="c"><geometry><box><size>1.5 0.15 0.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>1.5 0.15 0.5</size></box></geometry></visual></link>
+
+      <!-- east horizontal divider y=0, doorway at x in [1.5, 2.5] -->
+      <link name="div_e_a"><pose>0.75 0 0.25 0 0 0</pose>
+        <collision name="c"><geometry><box><size>1.5 0.15 0.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>1.5 0.15 0.5</size></box></geometry></visual></link>
+      <link name="div_e_b"><pose>3.25 0 0.25 0 0 0</pose>
+        <collision name="c"><geometry><box><size>1.5 0.15 0.5</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>1.5 0.15 0.5</size></box></geometry></visual></link>
+
+      <!-- furniture in EVERY room: the lidar's 3.5 m range needs echo
+           sources through each doorway, or SLAM cannot extend the map -->
+      <link name="box1"><pose>-2.5 1.8 0.2 0 0 0</pose>
+        <collision name="c"><geometry><box><size>0.5 0.5 0.4</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.5 0.5 0.4</size></box></geometry></visual></link>
+      <link name="cyl1"><pose>2.6 -1.9 0.25 0 0 0</pose>
+        <collision name="c"><geometry><cylinder><radius>0.25</radius><length>0.5</length></cylinder></geometry></collision>
+        <visual name="v"><geometry><cylinder><radius>0.25</radius><length>0.5</length></cylinder></geometry></visual></link>
+      <link name="box_ne1"><pose>1.2 1.5 0.2 0 0 0</pose>
+        <collision name="c"><geometry><box><size>0.5 0.5 0.4</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.5 0.5 0.4</size></box></geometry></visual></link>
+      <link name="box_ne2"><pose>3.0 2.4 0.2 0 0 0</pose>
+        <collision name="c"><geometry><box><size>0.6 0.4 0.4</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.6 0.4 0.4</size></box></geometry></visual></link>
+      <link name="box_se1"><pose>1.2 -1.2 0.2 0 0 0</pose>
+        <collision name="c"><geometry><box><size>0.4 0.6 0.4</size></box></geometry></collision>
+        <visual name="v"><geometry><box><size>0.4 0.6 0.4</size></box></geometry></visual></link>
+    </model>
+  </world>
+</sdf>

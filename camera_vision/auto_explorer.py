@@ -25,6 +25,8 @@ class AutoExplorer(Node):
         self.declare_parameter('min_growth', 150)      # (kept for compatibility)
         self.declare_parameter('dry_limit', 2)         # (kept for compatibility)
         self.declare_parameter('min_cluster', 8)       # frontier cells to count as a real opening
+        self.declare_parameter('mode', 'frontier')     # 'frontier' | 'coverage'
+        self.declare_parameter('grid_step', 1.0)       # coverage grid spacing (m)
         self.declare_parameter('sweep_speed', 0.25)    # rad/s; slow keeps SLAM accurate
         self.declare_parameter('map_save_name',
                                '/home/m-horiuchi/ros2_ws/maps/auto_explored')
@@ -195,6 +197,21 @@ class AutoExplorer(Node):
             if goal_cell is None:
                 continue
             wx, wy = ox + goal_cell[0] * res, oy + goal_cell[1] * res
+            # THE doorway fix: push the goal 0.7 m PAST the frontier into the
+            # unknown, along the robot->frontier direction. Nav2 plans through
+            # unknown space, so the robot physically crosses the doorway and
+            # the room behind it gets revealed. A goal ON the boundary lets
+            # the robot stop at the door frame and never enter.
+            d0 = math.dist((wx, wy), (rx, ry))
+            if d0 > 0.05:
+                push = 0.7
+                px = wx + (wx - rx) / d0 * push
+                py = wy + (wy - ry) / d0 * push
+                # only if the pushed point is not a known obstacle
+                cxp = int((px - ox) / res)
+                cyp = int((py - oy) / res)
+                if 0 <= cxp < w and 0 <= cyp < h and data[cyp * w + cxp] <= 10:
+                    wx, wy = px, py
             if any(math.dist((wx, wy), b) < 0.6 for b in blacklist):
                 continue
             d = math.dist((wx, wy), (rx, ry))
@@ -220,6 +237,64 @@ class AutoExplorer(Node):
             rclpy.spin_once(self, timeout_sec=0.5)
         return rf.result().status if rf.done() else 'timeout'
 
+    def coverage_explore(self, max_goals):
+        """Brute-force coverage: lay a grid of viewpoints over the WHOLE map
+        area (unknown space included) and visit each, nearest first. Whether a
+        point is reachable is decided entirely by Nav2's planner — if a room
+        is connected at all, some grid point inside it will be visited. Ends
+        when every point is either visited or rejected."""
+        self.spin_for(5)
+        m = self.map_msg
+        if m is None:
+            self.get_logger().error('no map')
+            return
+        step = float(self.get_parameter('grid_step').value or 1.0)
+        info = m.info
+        x0, y0 = info.origin.position.x, info.origin.position.y
+        x1 = x0 + info.width * info.resolution
+        y1 = y0 + info.height * info.resolution
+
+        def cell_val(x, y):
+            mm = self.map_msg
+            ii = mm.info
+            cx = int((x - ii.origin.position.x) / ii.resolution)
+            cy = int((y - ii.origin.position.y) / ii.resolution)
+            if 0 <= cx < ii.width and 0 <= cy < ii.height:
+                return mm.data[cy * ii.width + cx]
+            return 100
+
+        pts = []
+        y = y0 + 0.4
+        while y < y1 - 0.4:
+            x = x0 + 0.4
+            while x < x1 - 0.4:
+                pts.append((x, y))
+                x += step
+            y += step
+        self.get_logger().info(f'coverage grid: {len(pts)} viewpoints')
+        visited = rejected = 0
+        goals = 0
+        while pts and goals < max_goals:
+            rx, ry = self.pose
+            pts.sort(key=lambda p: math.dist(p, (rx, ry)))
+            p = pts.pop(0)
+            if cell_val(*p) > 50:            # known obstacle — skip silently
+                rejected += 1
+                continue
+            goals += 1
+            self.get_logger().info(
+                f'[{goals}/{max_goals}] viewpoint ({p[0]:.2f},{p[1]:.2f}) '
+                f'known={self.known_cells()} 残り{len(pts)}点')
+            status = self.navigate(*p, timeout=90)
+            if status == 4:
+                visited += 1
+            else:
+                rejected += 1
+            self.get_logger().info(f'  -> status={status} (4=到達)')
+        self.get_logger().info(
+            f'coverage done: visited={visited} rejected={rejected} '
+            f'known={self.known_cells()}')
+
     def save_map(self):
         name = str(self.get_parameter('map_save_name').value)
         if not self.saver.wait_for_service(timeout_sec=10):
@@ -238,6 +313,10 @@ class AutoExplorer(Node):
         min_growth = int(self.get_parameter('min_growth').value or 150)
         if not self.nav.wait_for_server(timeout_sec=30):
             self.get_logger().error('Nav2 action server unavailable')
+            return
+        if str(self.get_parameter('mode').value) == 'coverage':
+            self.coverage_explore(max_goals)
+            self.save_map()
             return
         self.spin_for(5)
         blacklist = []
