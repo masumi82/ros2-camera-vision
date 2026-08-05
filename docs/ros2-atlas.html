@@ -1,0 +1,427 @@
+<title>ROS 2 システム・アトラス — 構成と実装を図で辿る</title>
+<style>
+:root {
+  --paper: #f6f8f9; --ink: #1c2830; --ink-soft: #4c5b66; --line: #d3dade;
+  --panel: #ffffff; --accent: #0e7c86; --accent-ink: #0a5f67;
+  --sim: #b06c1f; --warn-bg: #fdf6e8; --warn-edge: #c98a1b;
+  --code-bg: #14202a; --code-ink: #cfe3dd; --code-accent: #6fd3c3;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #10171d; --ink: #d9e2e8; --ink-soft: #93a4af; --line: #2b3a44;
+    --panel: #17222b; --accent: #45b8bf; --accent-ink: #6fd0d6;
+    --sim: #d99a4e; --warn-bg: #2a2416; --warn-edge: #d9a13c;
+    --code-bg: #0b1218; --code-ink: #c5d9d3; --code-accent: #63c9b9;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #10171d; --ink: #d9e2e8; --ink-soft: #93a4af; --line: #2b3a44;
+  --panel: #17222b; --accent: #45b8bf; --accent-ink: #6fd0d6;
+  --sim: #d99a4e; --warn-bg: #2a2416; --warn-edge: #d9a13c;
+  --code-bg: #0b1218; --code-ink: #c5d9d3; --code-accent: #63c9b9;
+}
+:root[data-theme="light"] {
+  --paper: #f6f8f9; --ink: #1c2830; --ink-soft: #4c5b66; --line: #d3dade;
+  --panel: #ffffff; --accent: #0e7c86; --accent-ink: #0a5f67;
+  --sim: #b06c1f; --warn-bg: #fdf6e8; --warn-edge: #c98a1b;
+  --code-bg: #14202a; --code-ink: #cfe3dd; --code-accent: #6fd3c3;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--paper); color: var(--ink);
+  font-family: "Hiragino Sans", "Noto Sans CJK JP", "Noto Sans JP", "Yu Gothic UI", "Meiryo", sans-serif;
+  line-height: 1.85; font-size: 16px;
+}
+.wrap { max-width: 50em; margin: 0 auto; padding: 0 1.25rem 5rem; }
+header.hero { border-bottom: 1px solid var(--line); padding: 3.2rem 0 1.8rem; margin-bottom: 2.2rem; }
+.eyebrow {
+  font-family: ui-monospace, Menlo, monospace; font-size: .72rem;
+  letter-spacing: .14em; text-transform: uppercase; color: var(--accent); margin: 0 0 .8rem;
+}
+h1 { font-size: clamp(1.6rem, 4.5vw, 2.2rem); line-height: 1.3; margin: 0 0 .7rem; font-weight: 700; text-wrap: balance; }
+.lede { color: var(--ink-soft); margin: 0 0 1.2rem; max-width: 42em; }
+.meta { display: flex; flex-wrap: wrap; gap: .5rem; }
+.meta span {
+  font-family: ui-monospace, Menlo, monospace; font-size: .72rem;
+  border: 1px solid var(--line); border-radius: 3px; padding: .2rem .55rem;
+  color: var(--ink-soft); background: var(--panel);
+}
+nav.toc { margin: 0 0 2.6rem; }
+nav.toc ol { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(15em,1fr)); gap: .35rem .8rem; }
+nav.toc a { display: block; padding: .35rem .6rem; border-left: 2px solid var(--line); color: var(--ink); text-decoration: none; font-size: .88rem; }
+nav.toc a:hover, nav.toc a:focus-visible { border-left-color: var(--accent); color: var(--accent-ink); }
+nav.toc .n { font-family: ui-monospace, Menlo, monospace; font-size: .72rem; color: var(--accent); margin-right: .45em; }
+section { margin: 0 0 3.2rem; }
+h2 { font-size: 1.3rem; line-height: 1.4; margin: 0 0 1rem; padding-top: 1.8rem; border-top: 1px solid var(--line); text-wrap: balance; }
+h2 .n { font-family: ui-monospace, Menlo, monospace; font-size: .8rem; color: var(--accent); display: block; letter-spacing: .1em; margin-bottom: .3rem; }
+h3 { font-size: 1.02rem; margin: 1.6rem 0 .6rem; }
+p { margin: 0 0 1rem; }
+strong { color: var(--accent-ink); }
+.keypoint { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 1rem 1.2rem; margin: 0 0 1.2rem; }
+.keypoint p { margin: 0; }
+.keypoint .kp-label { font-family: ui-monospace, Menlo, monospace; font-size: .7rem; letter-spacing: .12em; color: var(--accent); display: block; margin-bottom: .3rem; }
+.note { background: var(--warn-bg); border-left: 3px solid var(--warn-edge); border-radius: 0 6px 6px 0; padding: .8rem 1.1rem; margin: 0 0 1.2rem; font-size: .93rem; }
+.note p { margin: 0; }
+.tbl { overflow-x: auto; margin: 0 0 1.2rem; }
+table { border-collapse: collapse; width: 100%; font-size: .88rem; background: var(--panel); }
+th, td { border: 1px solid var(--line); padding: .5rem .7rem; text-align: left; vertical-align: top; }
+th { background: color-mix(in srgb, var(--accent) 8%, var(--panel)); font-weight: 600; white-space: nowrap; }
+td code, p code, li code {
+  font-family: ui-monospace, Menlo, monospace; font-size: .85em;
+  background: color-mix(in srgb, var(--accent) 10%, var(--paper));
+  padding: .1em .35em; border-radius: 3px;
+}
+pre {
+  background: var(--code-bg); color: var(--code-ink); border-radius: 6px;
+  padding: 1rem 1.2rem; overflow-x: auto; font-size: .8rem; line-height: 1.75;
+  margin: 0 0 1.2rem; font-family: ui-monospace, "Cascadia Mono", Menlo, monospace;
+}
+pre .c { color: #7d95a3; }
+pre .a { color: var(--code-accent); }
+figure { margin: 1.5rem 0 1.7rem; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 1.1rem .9rem .7rem; }
+figure svg { display: block; max-width: 100%; height: auto; margin: 0 auto; color: var(--ink); }
+figcaption { font-size: .82rem; color: var(--ink-soft); text-align: center; margin-top: .7rem; padding-top: .55rem; border-top: 1px dashed var(--line); }
+ul { margin: 0 0 1.2rem; padding-left: 1.4em; }
+li { margin-bottom: .3rem; }
+footer { border-top: 1px solid var(--line); padding-top: 1.2rem; font-size: .8rem; color: var(--ink-soft); }
+a { color: var(--accent-ink); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+
+<div class="wrap">
+
+<header class="hero">
+  <p class="eyebrow">System Atlas / camera_vision + simulation</p>
+  <h1>ROS 2 システム・アトラス</h1>
+  <p class="lede">2日間で構築したロボットシステムの全体像を、実装を読む前の「地図」として図解する。どこに何があり、どうつながり、コードのどこを見ればよいか。</p>
+  <div class="meta">
+    <span>自作コード 総計 484行</span>
+    <span>自作ノード 6 + launch 2</span>
+    <span>運用形態 3種</span>
+    <span>2026-08-05 作成</span>
+  </div>
+</header>
+
+<nav class="toc" aria-label="目次">
+  <ol>
+    <li><a href="#s1"><span class="n">01</span>全体像 — 3つの運用形態</a></li>
+    <li><a href="#s2"><span class="n">02</span>ノード相関図(トピックの配線)</a></li>
+    <li><a href="#s3"><span class="n">03</span>シミュレーションと本物の境界</a></li>
+    <li><a href="#s4"><span class="n">04</span>ノードの解剖図 — 全実装に共通する構造</a></li>
+    <li><a href="#s5"><span class="n">05</span>コードリーディングガイド</a></li>
+    <li><a href="#s6"><span class="n">06</span>データ型・設定ファイルの地図</a></li>
+  </ol>
+</nav>
+
+<section id="s1">
+  <h2><span class="n">01</span>全体像 — 3つの運用形態</h2>
+  <p>このシステムは<strong>同じ1つのパッケージ(camera_vision)を、起動の仕方だけ変えて3形態で運用</strong>している。コードの分岐ではなく「どのノードを、どのマシンで、どの入力につないで起動するか」の違いだけで形態が切り替わる — これがROS設計の要点。</p>
+
+  <figure>
+    <svg viewBox="0 0 720 400" role="img" aria-label="3つの運用形態。A分散モード: Piのカメラから圧縮映像をPCに送りYOLOで認識。B自立モード: Pi単体で顔検出しスナップショット保存、systemd自動起動。Cシミュレーション: Gazebo仮想世界でSLAMとNav2による自律走行。3形態とも中央の共通基盤(camera_vision パッケージとROS 2 Humble)の上に載る。">
+      <defs>
+        <marker id="a1" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+        </marker>
+      </defs>
+      <!-- Mode A -->
+      <rect x="15" y="20" width="220" height="230" rx="8" fill="none" stroke="currentColor" stroke-width="1.4"/>
+      <text x="125" y="46" text-anchor="middle" font-size="13" font-weight="bold" fill="currentColor">A. 分散モード</text>
+      <text x="125" y="63" text-anchor="middle" font-size="10" fill="currentColor">目はPi、頭脳はPC(高精度)</text>
+      <rect x="35" y="78" width="180" height="30" rx="4" fill="none" stroke="currentColor" stroke-width="1.1"/>
+      <text x="125" y="97" text-anchor="middle" font-size="10.5" fill="currentColor">Pi: usb_cam(実カメラ)</text>
+      <line x1="125" y1="108" x2="125" y2="130" style="stroke:var(--accent)" stroke-width="1.5" marker-end="url(#a1)"/>
+      <text x="132" y="124" font-size="9" style="fill:var(--accent)">圧縮 0.67MB/s</text>
+      <rect x="35" y="132" width="180" height="30" rx="4" fill="none" stroke="currentColor" stroke-width="1.1"/>
+      <text x="125" y="151" text-anchor="middle" font-size="10.5" fill="currentColor">PC: decompressor</text>
+      <line x1="125" y1="162" x2="125" y2="180" stroke="currentColor" stroke-width="1.1" marker-end="url(#a1)"/>
+      <rect x="35" y="182" width="180" height="30" rx="4" fill="none" style="stroke:var(--accent)" stroke-width="1.6"/>
+      <text x="125" y="201" text-anchor="middle" font-size="10.5" style="fill:var(--accent)">PC: object_detector(YOLO)</text>
+      <text x="125" y="236" text-anchor="middle" font-size="10" fill="currentColor">21.6fps / 80クラス検出</text>
+      <!-- Mode B -->
+      <rect x="250" y="20" width="220" height="230" rx="8" fill="none" stroke="currentColor" stroke-width="1.4"/>
+      <text x="360" y="46" text-anchor="middle" font-size="13" font-weight="bold" fill="currentColor">B. 自立モード</text>
+      <text x="360" y="63" text-anchor="middle" font-size="10" fill="currentColor">Pi単体・電源ONで自動起動</text>
+      <rect x="270" y="78" width="180" height="30" rx="4" fill="none" stroke="currentColor" stroke-width="1.1"/>
+      <text x="360" y="97" text-anchor="middle" font-size="10.5" fill="currentColor">usb_cam(15fps・発熱対策)</text>
+      <line x1="360" y1="108" x2="360" y2="130" stroke="currentColor" stroke-width="1.1" marker-end="url(#a1)"/>
+      <rect x="270" y="132" width="180" height="30" rx="4" fill="none" stroke="currentColor" stroke-width="1.1"/>
+      <text x="360" y="151" text-anchor="middle" font-size="10.5" fill="currentColor">face_detector(Haar・軽量)</text>
+      <line x1="360" y1="162" x2="360" y2="180" stroke="currentColor" stroke-width="1.1" marker-end="url(#a1)"/>
+      <rect x="270" y="182" width="180" height="30" rx="4" fill="none" style="stroke:var(--accent)" stroke-width="1.6"/>
+      <text x="360" y="201" text-anchor="middle" font-size="10.5" style="fill:var(--accent)">detection_monitor→画像保存</text>
+      <text x="360" y="236" text-anchor="middle" font-size="10" fill="currentColor">systemd: robot-vision.service</text>
+      <!-- Mode C -->
+      <rect x="485" y="20" width="220" height="230" rx="8" fill="none" style="stroke:var(--sim)" stroke-width="1.6"/>
+      <text x="595" y="46" text-anchor="middle" font-size="13" font-weight="bold" style="fill:var(--sim)">C. シミュレーション</text>
+      <text x="595" y="63" text-anchor="middle" font-size="10" fill="currentColor">仮想の身体+本物の頭脳</text>
+      <rect x="505" y="78" width="180" height="30" rx="4" fill="none" style="stroke:var(--sim)" stroke-width="1.3" stroke-dasharray="5 3"/>
+      <text x="595" y="97" text-anchor="middle" font-size="10.5" style="fill:var(--sim)">Gazebo(世界・車体・LiDAR)</text>
+      <line x1="595" y1="108" x2="595" y2="130" stroke="currentColor" stroke-width="1.1" marker-end="url(#a1)"/>
+      <rect x="505" y="132" width="180" height="30" rx="4" fill="none" stroke="currentColor" stroke-width="1.1"/>
+      <text x="595" y="151" text-anchor="middle" font-size="10.5" fill="currentColor">slam_toolbox(地図+自己位置)</text>
+      <line x1="595" y1="162" x2="595" y2="180" stroke="currentColor" stroke-width="1.1" marker-end="url(#a1)"/>
+      <rect x="505" y="182" width="180" height="30" rx="4" fill="none" style="stroke:var(--accent)" stroke-width="1.6"/>
+      <text x="595" y="201" text-anchor="middle" font-size="10.5" style="fill:var(--accent)">Nav2(経路計画→自走)</text>
+      <text x="595" y="236" text-anchor="middle" font-size="10" fill="currentColor">地図8,496セルを全自動生成</text>
+      <!-- Common base -->
+      <rect x="15" y="285" width="690" height="70" rx="8" fill="none" style="stroke:var(--accent)" stroke-width="1.8"/>
+      <text x="360" y="313" text-anchor="middle" font-size="12.5" font-weight="bold" style="fill:var(--accent)">共通基盤: camera_vision パッケージ(484行) + ROS 2 Humble + DDS通信</text>
+      <text x="360" y="336" text-anchor="middle" font-size="10.5" fill="currentColor">起動するノードの組合せと input_topic の指定だけで形態が切り替わる。コード分岐なし</text>
+      <line x1="125" y1="252" x2="125" y2="283" stroke="currentColor" stroke-width="1" stroke-dasharray="3 3"/>
+      <line x1="360" y1="252" x2="360" y2="283" stroke="currentColor" stroke-width="1" stroke-dasharray="3 3"/>
+      <line x1="595" y1="252" x2="595" y2="283" stroke="currentColor" stroke-width="1" stroke-dasharray="3 3"/>
+      <text x="360" y="385" text-anchor="middle" font-size="10.5" fill="currentColor">A/Bは実ハードウェア、Cは仮想 — だが3つとも同じ基盤の上で同じ流儀で動く</text>
+    </svg>
+    <figcaption>図1 — 3つの運用形態と共通基盤。形態の切替は「起動の仕方」であって「コードの書き換え」ではない。</figcaption>
+  </figure>
+</section>
+
+<section id="s2">
+  <h2><span class="n">02</span>ノード相関図(トピックの配線)</h2>
+  <p>自作6ノードの完全な配線図。実装を読むとき、<strong>各ノードの「入力トピック(購読)と出力トピック(配信)」がこの図の矢印に1対1で対応</strong>する。コード内の <code>create_subscription</code> が入ってくる矢印、<code>create_publisher</code> が出ていく矢印。</p>
+
+  <figure>
+    <svg viewBox="0 0 720 430" role="img" aria-label="camera_visionの全ノードとトピックの配線図。入力源(usb_camまたはfile_image_publisher)から/image_rawが出て、edge_detector、face_detector、decompressor経由のobject_detectorに分岐。検出系は/detectionsをdetection_monitorに集約し、イベントとスナップショットを出力する。">
+      <defs>
+        <marker id="a2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" style="fill:var(--accent)"/>
+        </marker>
+        <marker id="a2g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+        </marker>
+      </defs>
+      <!-- input sources -->
+      <text x="105" y="28" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">入力源(どれか1つ)</text>
+      <rect x="20" y="40" width="170" height="34" rx="4" fill="none" stroke="currentColor" stroke-width="1.2"/>
+      <text x="105" y="61" text-anchor="middle" font-size="11" fill="currentColor">usb_cam(実カメラ)</text>
+      <rect x="20" y="82" width="170" height="34" rx="4" fill="none" stroke="currentColor" stroke-width="1.2" stroke-dasharray="5 3"/>
+      <text x="105" y="98" text-anchor="middle" font-size="11" fill="currentColor">file_image_publisher</text>
+      <text x="105" y="111" text-anchor="middle" font-size="8.5" fill="currentColor">(静止画で代用・開発用)</text>
+      <!-- image_raw hub -->
+      <line x1="192" y1="78" x2="255" y2="78" style="stroke:var(--accent)" stroke-width="1.8" marker-end="url(#a2)"/>
+      <text x="222" y="68" text-anchor="middle" font-size="10.5" font-weight="bold" style="fill:var(--accent)">/image_raw</text>
+      <!-- branch point -->
+      <circle cx="262" cy="78" r="3.5" style="fill:var(--accent)"/>
+      <!-- edge_detector -->
+      <path d="M 262 78 Q 300 40 338 40" fill="none" style="stroke:var(--accent)" stroke-width="1.4" marker-end="url(#a2)"/>
+      <rect x="340" y="24" width="150" height="32" rx="4" fill="none" stroke="currentColor" stroke-width="1.3"/>
+      <text x="415" y="44" text-anchor="middle" font-size="11" fill="currentColor">edge_detector</text>
+      <line x1="492" y1="40" x2="580" y2="40" stroke="currentColor" stroke-width="1.2" marker-end="url(#a2g)"/>
+      <text x="536" y="31" text-anchor="middle" font-size="9.5" fill="currentColor">/image_edges</text>
+      <text x="640" y="44" font-size="10" fill="currentColor" text-anchor="middle">(可視化用)</text>
+      <!-- face_detector -->
+      <path d="M 262 78 Q 300 100 338 100" fill="none" style="stroke:var(--accent)" stroke-width="1.4" marker-end="url(#a2)"/>
+      <rect x="340" y="84" width="150" height="32" rx="4" fill="none" stroke="currentColor" stroke-width="1.3"/>
+      <text x="415" y="104" text-anchor="middle" font-size="11" fill="currentColor">face_detector</text>
+      <line x1="492" y1="92" x2="580" y2="80" stroke="currentColor" stroke-width="1.2" marker-end="url(#a2g)"/>
+      <text x="545" y="78" text-anchor="middle" font-size="9.5" fill="currentColor">/image_annotated</text>
+      <line x1="492" y1="104" x2="580" y2="112" stroke="currentColor" stroke-width="1.2" marker-end="url(#a2g)"/>
+      <text x="542" y="122" text-anchor="middle" font-size="9.5" fill="currentColor">/face_count</text>
+      <!-- compressed path -->
+      <line x1="192" y1="160" x2="255" y2="160" style="stroke:var(--accent)" stroke-width="1.4" marker-end="url(#a2)"/>
+      <text x="222" y="150" text-anchor="middle" font-size="9.5" style="fill:var(--accent)">/image_raw/compressed</text>
+      <text x="105" y="150" text-anchor="middle" font-size="9" fill="currentColor">(usb_camが自動生成)</text>
+      <rect x="257" y="144" width="150" height="32" rx="4" fill="none" stroke="currentColor" stroke-width="1.3"/>
+      <text x="332" y="164" text-anchor="middle" font-size="11" fill="currentColor">decompressor</text>
+      <line x1="409" y1="160" x2="470" y2="160" style="stroke:var(--accent)" stroke-width="1.4" marker-end="url(#a2)"/>
+      <text x="438" y="150" text-anchor="middle" font-size="9" style="fill:var(--accent)">/image_decompressed</text>
+      <rect x="472" y="144" width="150" height="32" rx="4" fill="none" stroke="currentColor" stroke-width="1.3"/>
+      <text x="547" y="164" text-anchor="middle" font-size="11" fill="currentColor">object_detector(YOLO)</text>
+      <!-- detections merge -->
+      <path d="M 415 116 Q 420 230 460 244" fill="none" style="stroke:var(--accent)" stroke-width="1.4" marker-end="url(#a2)"/>
+      <path d="M 547 176 Q 545 220 505 240" fill="none" style="stroke:var(--accent)" stroke-width="1.4" marker-end="url(#a2)"/>
+      <text x="452" y="212" text-anchor="middle" font-size="10.5" font-weight="bold" style="fill:var(--accent)">/detections(検出サマリ)</text>
+      <text x="452" y="226" text-anchor="middle" font-size="9" fill="currentColor">"person:0.82" / "face, face" — 同じ型で合流</text>
+      <rect x="392" y="246" width="160" height="34" rx="4" fill="none" style="stroke:var(--accent)" stroke-width="1.7"/>
+      <text x="472" y="267" text-anchor="middle" font-size="11" style="fill:var(--accent)">detection_monitor</text>
+      <line x1="554" y1="255" x2="640" y2="245" stroke="currentColor" stroke-width="1.2" marker-end="url(#a2g)"/>
+      <text x="608" y="238" text-anchor="middle" font-size="9.5" fill="currentColor">/detection_events</text>
+      <line x1="554" y1="272" x2="640" y2="285" stroke="currentColor" stroke-width="1.2" marker-end="url(#a2g)"/>
+      <text x="618" y="298" text-anchor="middle" font-size="9.5" fill="currentColor">📁 スナップショット保存</text>
+      <!-- image_detections aside -->
+      <line x1="622" y1="160" x2="690" y2="160" stroke="currentColor" stroke-width="1.2" marker-end="url(#a2g)"/>
+      <text x="660" y="150" text-anchor="middle" font-size="9.5" fill="currentColor">/image_detections</text>
+      <!-- observers -->
+      <rect x="20" y="330" width="680" height="70" rx="6" fill="none" stroke="currentColor" stroke-width="1" stroke-dasharray="6 4"/>
+      <text x="360" y="355" text-anchor="middle" font-size="11" font-weight="bold" fill="currentColor">観察者(いつでも横から接続・切断できる)</text>
+      <text x="360" y="378" text-anchor="middle" font-size="10.5" fill="currentColor">rqt_image_view(映像表示) / rqt_graph(この図の実物) / ros2 topic echo / rosbag(録画・再生)</text>
+      <text x="360" y="420" text-anchor="middle" font-size="10" fill="currentColor">実線の太い矢印=主データ経路(画像)、細い矢印=派生出力。すべてDDSで自動接続</text>
+    </svg>
+    <figcaption>図2 — 自作ノードの完全配線図。<code>create_subscription</code>(入る矢印)と <code>create_publisher</code>(出る矢印)がコードとの対応点。</figcaption>
+  </figure>
+
+  <div class="keypoint">
+    <span class="kp-label">設計上の工夫(コードを読むとき探してほしい点)</span>
+    <p>① 全検出ノードの入力は <code>input_topic</code> パラメータで<strong>起動時に差し替え可能</strong>(実カメラ⇔テスト画像⇔展開後画像)。② face_detector と object_detector は<strong>同じ型・同じ意味の /detections</strong> を出すため、監視側(detection_monitor)はどちらが相手でも無変更で動く — 「規格を揃えて部品を互換にする」の実践。</p>
+  </div>
+</section>
+
+<section id="s3">
+  <h2><span class="n">03</span>シミュレーションと本物の境界</h2>
+  <p>フェーズ5(Gazebo)で「どこまでが仮想か」の境界は、<strong>トピックの線上</strong>にある。Gazeboは「本物のセンサー/モーターと同じトピックを話す役者」であり、その先の頭脳(SLAM/Nav2)は相手が仮想か実物かを知らない。</p>
+
+  <figure>
+    <svg viewBox="0 0 720 330" role="img" aria-label="左は仮想(Gazebo: 物理世界、車体、仮想LiDAR、仮想オドメトリ)、右は本物のROS(slam_toolbox、Nav2、RViz)。両者は/scan、/odom、/cmd_velという3本のトピックだけで接続され、その境界線上でGazeboを実機TurtleBot3に差し替えても右側は無変更で動く。">
+      <defs>
+        <marker id="a3" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+        </marker>
+      </defs>
+      <!-- sim side -->
+      <rect x="20" y="30" width="270" height="240" rx="8" fill="none" style="stroke:var(--sim)" stroke-width="1.8" stroke-dasharray="7 4"/>
+      <text x="155" y="58" text-anchor="middle" font-size="13" font-weight="bold" style="fill:var(--sim)">シミュレーション(Gazebo)</text>
+      <text x="155" y="76" text-anchor="middle" font-size="10" fill="currentColor">= 世界と身体の「役者」</text>
+      <rect x="45" y="92" width="220" height="30" rx="4" fill="none" stroke="currentColor" stroke-width="1.1"/>
+      <text x="155" y="111" text-anchor="middle" font-size="10.5" fill="currentColor">物理世界(床・壁・柱・摩擦・重力)</text>
+      <rect x="45" y="130" width="220" height="30" rx="4" fill="none" stroke="currentColor" stroke-width="1.1"/>
+      <text x="155" y="149" text-anchor="middle" font-size="10.5" fill="currentColor">車体(車輪・モーターの物理挙動)</text>
+      <rect x="45" y="168" width="220" height="30" rx="4" fill="none" stroke="currentColor" stroke-width="1.1"/>
+      <text x="155" y="187" text-anchor="middle" font-size="10.5" fill="currentColor">仮想LiDAR(360°距離計測)</text>
+      <rect x="45" y="206" width="220" height="30" rx="4" fill="none" stroke="currentColor" stroke-width="1.1"/>
+      <text x="155" y="225" text-anchor="middle" font-size="10.5" fill="currentColor">仮想オドメトリ(移動量記録)</text>
+      <text x="155" y="258" text-anchor="middle" font-size="9.5" style="fill:var(--sim)">実機TurtleBot3と丸ごと交換可能</text>
+      <!-- boundary -->
+      <line x1="345" y1="30" x2="345" y2="290" style="stroke:var(--accent)" stroke-width="2" stroke-dasharray="2 5"/>
+      <text x="345" y="315" text-anchor="middle" font-size="11" font-weight="bold" style="fill:var(--accent)">境界 = トピック(共通規格の線)</text>
+      <!-- topics -->
+      <line x1="292" y1="110" x2="398" y2="110" stroke="currentColor" stroke-width="1.5" marker-end="url(#a3)"/>
+      <text x="345" y="100" text-anchor="middle" font-size="10.5" font-weight="bold" fill="currentColor">/scan</text>
+      <line x1="292" y1="165" x2="398" y2="165" stroke="currentColor" stroke-width="1.5" marker-end="url(#a3)"/>
+      <text x="345" y="155" text-anchor="middle" font-size="10.5" font-weight="bold" fill="currentColor">/odom</text>
+      <line x1="398" y1="225" x2="292" y2="225" stroke="currentColor" stroke-width="1.5" marker-end="url(#a3)"/>
+      <text x="345" y="215" text-anchor="middle" font-size="10.5" font-weight="bold" fill="currentColor">/cmd_vel</text>
+      <!-- real side -->
+      <rect x="400" y="30" width="300" height="240" rx="8" fill="none" style="stroke:var(--accent)" stroke-width="1.8"/>
+      <text x="550" y="58" text-anchor="middle" font-size="13" font-weight="bold" style="fill:var(--accent)">本物のROS(実機と同一のソフト)</text>
+      <text x="550" y="76" text-anchor="middle" font-size="10" fill="currentColor">= 相手が仮想か実物かを知らない</text>
+      <rect x="425" y="92" width="250" height="30" rx="4" fill="none" stroke="currentColor" stroke-width="1.1"/>
+      <text x="550" y="111" text-anchor="middle" font-size="10.5" fill="currentColor">slam_toolbox — /scanから地図+自己位置</text>
+      <rect x="425" y="130" width="250" height="52" rx="4" fill="none" stroke="currentColor" stroke-width="1.1"/>
+      <text x="550" y="149" text-anchor="middle" font-size="10.5" fill="currentColor">Nav2 — 経路計画・障害物回避</text>
+      <text x="550" y="170" text-anchor="middle" font-size="9.5" fill="currentColor">planner / controller / bt_navigator / costmap</text>
+      <rect x="425" y="190" width="250" height="30" rx="4" fill="none" stroke="currentColor" stroke-width="1.1"/>
+      <text x="550" y="209" text-anchor="middle" font-size="10.5" fill="currentColor">RViz — ロボットの認識を可視化</text>
+      <rect x="425" y="228" width="250" height="30" rx="4" fill="none" stroke="currentColor" stroke-width="1.1"/>
+      <text x="550" y="247" text-anchor="middle" font-size="10.5" fill="currentColor">/cmd_vel を出す(ゴール指示は人間/スクリプト)</text>
+    </svg>
+    <figcaption>図3 — 仮想と本物の境界は3本のトピック。左を実機に差し替えても右は1行も変わらない。</figcaption>
+  </figure>
+
+  <p>同じ「差し替え」構造は自作システムにも既にある: <code>file_image_publisher</code>(静止画)は<strong>カメラの超簡易シミュレータ</strong>で、実カメラと同じ <code>/image_raw</code> を話すから検出ノード側は無変更だった。つまり「シミュレーション」とは特別な仕組みではなく、<strong>共通規格の線の左側を役者に演じさせること</strong>。</p>
+</section>
+
+<section id="s4">
+  <h2><span class="n">04</span>ノードの解剖図 — 全実装に共通する構造</h2>
+  <p>これから読む6ノードは、<strong>すべて同じ骨格</strong>でできている。1つ理解すれば全部読める。</p>
+
+  <figure>
+    <svg viewBox="0 0 720 300" role="img" aria-label="ノードの内部構造。初期化部でパラメータ宣言、購読登録、配信登録を行い、実行部ではspinループが受信のたびにコールバックを呼ぶ。コールバックは変換、処理、配信の3手順。">
+      <defs>
+        <marker id="a4" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0 0 L10 5 L0 10 z" fill="currentColor"/>
+        </marker>
+      </defs>
+      <rect x="20" y="20" width="320" height="250" rx="8" fill="none" stroke="currentColor" stroke-width="1.4"/>
+      <text x="180" y="46" text-anchor="middle" font-size="12.5" font-weight="bold" fill="currentColor">① __init__(起動時に1回)</text>
+      <rect x="42" y="60" width="276" height="38" rx="4" fill="none" stroke="currentColor" stroke-width="1.1"/>
+      <text x="180" y="76" text-anchor="middle" font-size="10.5" fill="currentColor">declare_parameter(…)</text>
+      <text x="180" y="90" text-anchor="middle" font-size="9" fill="currentColor">起動時に外から挙動を変える口(input_topic等)</text>
+      <rect x="42" y="106" width="276" height="38" rx="4" fill="none" style="stroke:var(--accent)" stroke-width="1.4"/>
+      <text x="180" y="122" text-anchor="middle" font-size="10.5" style="fill:var(--accent)">create_subscription(型, トピック名, コールバック)</text>
+      <text x="180" y="136" text-anchor="middle" font-size="9" fill="currentColor">= 図2の「入ってくる矢印」の宣言</text>
+      <rect x="42" y="152" width="276" height="38" rx="4" fill="none" style="stroke:var(--accent)" stroke-width="1.4"/>
+      <text x="180" y="168" text-anchor="middle" font-size="10.5" style="fill:var(--accent)">create_publisher(型, トピック名)</text>
+      <text x="180" y="182" text-anchor="middle" font-size="9" fill="currentColor">= 図2の「出ていく矢印」の宣言</text>
+      <rect x="42" y="198" width="276" height="34" rx="4" fill="none" stroke="currentColor" stroke-width="1.1"/>
+      <text x="180" y="219" text-anchor="middle" font-size="10.5" fill="currentColor">(モデル読込などの準備)</text>
+      <text x="180" y="256" text-anchor="middle" font-size="9.5" fill="currentColor">相手ノードの指定はどこにも無い点に注目</text>
+      <!-- arrow -->
+      <line x1="345" y1="145" x2="390" y2="145" stroke="currentColor" stroke-width="1.4" marker-end="url(#a4)"/>
+      <!-- runtime -->
+      <rect x="395" y="20" width="305" height="250" rx="8" fill="none" stroke="currentColor" stroke-width="1.4"/>
+      <text x="547" y="46" text-anchor="middle" font-size="12.5" font-weight="bold" fill="currentColor">② rclpy.spin(動き続ける)</text>
+      <text x="547" y="66" text-anchor="middle" font-size="10" fill="currentColor">メッセージが届くたびにコールバックが呼ばれる</text>
+      <rect x="420" y="80" width="255" height="160" rx="6" fill="none" style="stroke:var(--accent)" stroke-width="1.5"/>
+      <text x="547" y="102" text-anchor="middle" font-size="11" font-weight="bold" style="fill:var(--accent)">on_image(msg) — 心臓部</text>
+      <rect x="440" y="114" width="215" height="30" rx="4" fill="none" stroke="currentColor" stroke-width="1"/>
+      <text x="547" y="133" text-anchor="middle" font-size="10" fill="currentColor">1. 変換: ROS Image → OpenCV配列</text>
+      <rect x="440" y="150" width="215" height="30" rx="4" fill="none" stroke="currentColor" stroke-width="1"/>
+      <text x="547" y="169" text-anchor="middle" font-size="10" fill="currentColor">2. 処理: 検出/変換(ここだけが個性)</text>
+      <rect x="440" y="186" width="215" height="30" rx="4" fill="none" stroke="currentColor" stroke-width="1"/>
+      <text x="547" y="205" text-anchor="middle" font-size="10" fill="currentColor">3. 配信: publish(結果)+header引継ぎ</text>
+      <text x="547" y="258" text-anchor="middle" font-size="9.5" fill="currentColor">6ノードの違いは実質「2. 処理」の中身だけ</text>
+    </svg>
+    <figcaption>図4 — ノードの解剖図。初期化(配線宣言)と、届くたびに走るコールバック(変換→処理→配信)の2部構成。</figcaption>
+  </figure>
+
+<pre><span class="c"># 全ノード共通の骨格(edge_detector.py がこの最小形)</span>
+class EdgeDetector(Node):
+    def __init__(self):
+        super().__init__('edge_detector')
+        self.declare_parameter('input_topic', '/image')          <span class="c"># 差し替え口</span>
+        self.subscription = self.create_subscription(            <span class="c"># 入る矢印</span>
+            Image, input_topic, <span class="a">self.on_image</span>, 10)
+        self.publisher = self.create_publisher(Image, '/image_edges', 10)  <span class="c"># 出る矢印</span>
+
+    def <span class="a">on_image</span>(self, msg):                                   <span class="c"># 届くたび実行</span>
+        frame = self.bridge.imgmsg_to_cv2(msg, 'bgr8')           <span class="c"># 1. 変換</span>
+        edges = cv2.Canny(cv2.cvtColor(frame, ...), 100, 200)    <span class="c"># 2. 処理</span>
+        out = self.bridge.cv2_to_imgmsg(edges, 'mono8')
+        out.header = msg.header                                  <span class="c"># 撮影時刻を引き継ぐ</span>
+        self.publisher.publish(out)                              <span class="c"># 3. 配信</span>
+
+def main():
+    rclpy.init()
+    rclpy.spin(EdgeDetector())   <span class="c"># ここで待ち続ける(Ctrl+Cまで)</span></pre>
+</section>
+
+<section id="s5">
+  <h2><span class="n">05</span>コードリーディングガイド</h2>
+  <p>場所: <code>~/ros2_ws/src/camera_vision/</code>(GitHubと同一)。<strong>下の順に読むと、各ファイルで新出概念が1つずつ増える</strong>構成になっている。総計484行。</p>
+  <div class="tbl"><table>
+    <tr><th>順</th><th>ファイル</th><th>行</th><th>新しく学べること</th></tr>
+    <tr><td>1</td><td><code>camera_vision/edge_detector.py</code></td><td>59</td><td><strong>最小の完全ノード</strong>。図4の骨格そのもの。ここを完全理解するのが最優先</td></tr>
+    <tr><td>2</td><td><code>camera_vision/file_image_publisher.py</code></td><td>49</td><td><strong>タイマー駆動</strong>(受信でなく <code>create_timer</code> で周期実行)。配信専用ノードの形</td></tr>
+    <tr><td>3</td><td><code>camera_vision/face_detector.py</code></td><td>96</td><td><strong>複数トピックへの配信</strong>(画像+数値+文字列)。パラメータの実利用(min_face_size)</td></tr>
+    <tr><td>4</td><td><code>camera_vision/decompressor.py</code></td><td>57</td><td><strong>QoS指定</strong>(<code>qos_profile_sensor_data</code>)。型変換ノード(CompressedImage→Image)という設計パターン</td></tr>
+    <tr><td>5</td><td><code>camera_vision/object_detector.py</code></td><td>83</td><td><strong>重い処理の流儀</strong>: モデルは__init__で1回読込、購読depth=1で「最新だけ処理」(遅延の暴走防止)</td></tr>
+    <tr><td>6</td><td><code>camera_vision/detection_monitor.py</code></td><td>79</td><td><strong>2入力の合成</strong>(サマリ+画像)、状態を持つノード(クールダウン)、副作用(ファイル保存)</td></tr>
+    <tr><td>7</td><td><code>launch/vision.launch.py</code></td><td>24</td><td>launchの最小形: ノード列挙+引数の受け渡し</td></tr>
+    <tr><td>8</td><td><code>launch/robot.launch.py</code></td><td>37</td><td>パラメータ込みの実用launch(自立モードの起動定義=図1のB列)</td></tr>
+    <tr><td>—</td><td><code>setup.py</code></td><td>—</td><td><code>entry_points</code> が「<code>ros2 run</code> の名前→main関数」の対応表。ノード追加時はここに1行足す</td></tr>
+  </table></div>
+  <div class="note"><p><strong>AI開発主体でも人間が押さえるべき3点:</strong> ①図2の配線(どのトピックが誰と誰をつなぐか) ②各ノードのパラメータ(起動時に何を差し替えられるか) ③setup.pyのentry_points(実行名の登録)。この3つが分かれば、AIが書いたコードの妥当性をレビューでき、障害時にどのノードを疑うべきかが判断できる。</p></div>
+</section>
+
+<section id="s6">
+  <h2><span class="n">06</span>データ型・設定ファイルの地図</h2>
+  <h3>流れているメッセージ型(コード内のimport文と対応)</h3>
+  <div class="tbl"><table>
+    <tr><th>型</th><th>使用トピック</th><th>中身</th></tr>
+    <tr><td><code>sensor_msgs/Image</code></td><td>/image_raw, /image_edges, /image_annotated, /image_detections ほか</td><td>非圧縮画像(幅・高さ・エンコーディング・画素列+header)</td></tr>
+    <tr><td><code>sensor_msgs/CompressedImage</code></td><td>/image_raw/compressed</td><td>JPEGバイト列(帯域1/41の立役者)</td></tr>
+    <tr><td><code>std_msgs/Int32</code> / <code>String</code></td><td>/face_count, /detections, /detection_events</td><td>数値/文字列(検出サマリとイベント)</td></tr>
+    <tr><td><code>sensor_msgs/LaserScan</code></td><td>/scan(シミュ)</td><td>360°の距離配列(SLAMの入力)</td></tr>
+    <tr><td><code>geometry_msgs/Twist</code></td><td>/cmd_vel(シミュ)</td><td>速度指令(前進m/s+旋回rad/s)。ロボットを動かす唯一の言葉</td></tr>
+    <tr><td><code>nav_msgs/OccupancyGrid</code></td><td>/map(シミュ)</td><td>地図(セルごとに 0=自由/100=障害物/-1=未知)</td></tr>
+  </table></div>
+  <p>すべて<strong>世界共通の標準型</strong>。だからこそ他人の部品(usb_cam、SLAM、Nav2)と自作ノードが無調整で接続できた。header(タイムスタンプ+座標系名)を引き継ぐ習慣は「このデータはいつ・どの視点のものか」を下流に伝えるため。</p>
+
+  <h3>設定ファイルの地図(コード外で挙動を決めているもの)</h3>
+  <div class="tbl"><table>
+    <tr><th>ファイル</th><th>場所</th><th>役割</th></tr>
+    <tr><td><code>fastdds_wsl.xml</code></td><td>PC <code>~/ros2_ws/</code></td><td>DDS通信の調整(使用NIC限定・Pi直接指定・SHM)。WSL⇔Pi疎通の要</td></tr>
+    <tr><td><code>.wslconfig</code></td><td>Windows <code>C:\Users\user\</code></td><td>WSLをLAN直結にするミラーモード設定</td></tr>
+    <tr><td><code>robot-vision.service</code></td><td>Pi <code>/etc/systemd/system/</code></td><td>自立モードの電源ON自動起動</td></tr>
+    <tr><td><code>~/.bashrc</code>(両マシン)</td><td>各ホーム</td><td>setup.bashの読込、ROS_DOMAIN_ID、TURTLEBOT3_MODEL等の環境変数</td></tr>
+    <tr><td><code>arena_auto.pgm/.yaml</code></td><td>PC <code>~/ros2_ws/maps/</code></td><td>自律走行で作った地図(画像+メタ情報)</td></tr>
+    <tr><td><code>yolov4-tiny.*</code> / <code>coco.names</code></td><td>両 <code>~/ros2_ws/models/</code></td><td>YOLO学習済みモデルとクラス名(コードと分離=差し替え可能)</td></tr>
+  </table></div>
+</section>
+
+<footer>
+  System Atlas / 2026-08-05 時点の構成。入門解説は「ROS 2 入門ハンドブック」、コード実物は GitHub: masumi82/ros2-camera-vision 参照。
+</footer>
+
+</div>
