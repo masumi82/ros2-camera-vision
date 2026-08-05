@@ -63,6 +63,7 @@ YOLO物体検出+イベント発火時の自動保存スナップショット(pe
 | `detection_monitor` | 対象クラス検出時にイベント配信+スナップショット保存 | `watch_class`, `cooldown_sec`, `save_dir` |
 | `decompressor` | JPEG圧縮トピック → 生画像(帯域約1/41) | `input_topic`, `output_topic` |
 | `file_image_publisher` | 静止画をカメラ代わりに繰り返し配信(実機なし開発用) | `image_path`, `rate_hz` |
+| `auto_explorer` | **完全自動探索**: SLAM地図からフロンティア近くの安全な床を自己選定→Nav2で走行→地図の成長停止を自己判定→自動保存(要: Nav2+slam_toolbox稼働) | `max_goals`, `min_growth`, `dry_limit`, `sweep_speed`, `clearance_cells`, `map_save_name` |
 | `launch/vision.launch.py` | 検出ノード一括起動 | `input_topic` |
 
 ## セットアップ
@@ -151,6 +152,18 @@ sudo systemctl daemon-reload && sudo systemctl enable --now robot-vision.service
 ```
 
 実測: 再起動→約1分でログイン不要・全自動で稼働再開(カメラ15fps、Haar顔検出約12fps)。※連続稼働で80°C超になるため**ヒートシンク/ファン推奨**。
+
+### シミュレーションでの完全自動地図作成(TurtleBot3 + Gazebo)
+
+Gazebo上のTurtleBot3で「指示なしで家の地図を作る」デモ。SLAM同時実行のNav2を立ち上げた後、1コマンドで探索から保存まで全自動:
+
+```bash
+# 前提: turtlebot3_gazebo のワールド + nav2_bringup slam:=True が稼働中
+ros2 run camera_vision auto_explorer --ros-args -p use_sim_time:=true \
+  -p min_growth:=60 -p dry_limit:=3
+```
+
+動作: 起動時にその場で1回転して周囲を地図化(ロボット掃除機と同じ)→ 未知領域との境界付近の安全な床を自己選定して走行を繰り返し → 「もう地図が成長しない」と自己判定 → 地図を自動保存。到達失敗地点はブラックリスト化し、完成判定は実際に成功した走行のみでカウントする。
 
 ## ハマりどころ(実際に踏んだ罠と解決)
 

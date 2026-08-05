@@ -34,6 +34,7 @@ setup(
             'decompressor = camera_vision.decompressor:main',
             'object_detector = camera_vision.object_detector:main',
             'detection_monitor = camera_vision.detection_monitor:main',
+            'auto_explorer = camera_vision.auto_explorer:main',
         ],
     },
 )

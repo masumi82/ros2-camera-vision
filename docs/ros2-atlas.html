@@ -95,10 +95,10 @@ a { color: var(--accent-ink); }
   <h1>ROS 2 システム・アトラス</h1>
   <p class="lede">2日間で構築したロボットシステムの全体像を、実装を読む前の「地図」として図解する。どこに何があり、どうつながり、コードのどこを見ればよいか。</p>
   <div class="meta">
-    <span>自作コード 総計 484行</span>
-    <span>自作ノード 6 + launch 2</span>
+    <span>自作コード 総計 674行</span>
+    <span>自作ノード 7 + launch 2</span>
     <span>運用形態 3種</span>
-    <span>2026-08-05 作成</span>
+    <span>2026-08-05 作成・同日更新</span>
   </div>
 </header>
 
@@ -387,6 +387,7 @@ def main():
     <tr><td>4</td><td><code>camera_vision/decompressor.py</code></td><td>57</td><td><strong>QoS指定</strong>(<code>qos_profile_sensor_data</code>)。型変換ノード(CompressedImage→Image)という設計パターン</td></tr>
     <tr><td>5</td><td><code>camera_vision/object_detector.py</code></td><td>83</td><td><strong>重い処理の流儀</strong>: モデルは__init__で1回読込、購読depth=1で「最新だけ処理」(遅延の暴走防止)</td></tr>
     <tr><td>6</td><td><code>camera_vision/detection_monitor.py</code></td><td>79</td><td><strong>2入力の合成</strong>(サマリ+画像)、状態を持つノード(クールダウン)、副作用(ファイル保存)</td></tr>
+    <tr><td>7</td><td><code>camera_vision/auto_explorer.py</code></td><td>約190</td><td><strong>行動するノード</strong>: アクション(NavigateToPose)でNav2に走行依頼、サービスで地図保存、cmd_velの直接配信(見渡し回転)。「認識する」から「行動する」への発展形。地図データ(OccupancyGrid)の直接解析も学べる</td></tr>
     <tr><td>7</td><td><code>launch/vision.launch.py</code></td><td>24</td><td>launchの最小形: ノード列挙+引数の受け渡し</td></tr>
     <tr><td>8</td><td><code>launch/robot.launch.py</code></td><td>37</td><td>パラメータ込みの実用launch(自立モードの起動定義=図1のB列)</td></tr>
     <tr><td>—</td><td><code>setup.py</code></td><td>—</td><td><code>entry_points</code> が「<code>ros2 run</code> の名前→main関数」の対応表。ノード追加時はここに1行足す</td></tr>
