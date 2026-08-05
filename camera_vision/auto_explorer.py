@@ -174,18 +174,24 @@ class AutoExplorer(Node):
         for cluster in clusters:
             mx = sum(c[0] for c in cluster) / len(cluster)
             my = sum(c[1] for c in cluster) / len(cluster)
-            goal_cell = None
-            for r in range(0, 15):          # search outward from the centroid
-                for dx in range(-r, r + 1):
-                    for dy in (-r, r) if abs(dx) != r else range(-r, r + 1):
-                        cx, cy = int(mx) + dx, int(my) + dy
-                        if free(cx, cy) and clear(cx, cy):
-                            goal_cell = (cx, cy)
+            # goal = the frontier cell nearest the cluster centre: standing ON
+            # the boundary lets the 360-degree lidar expose the space behind it
+            goal_cell = min(cluster,
+                            key=lambda c: (c[0] - mx) ** 2 + (c[1] - my) ** 2)
+            if not clear(goal_cell[0], goal_cell[1]):
+                # too tight (doorway edge) — fall back to a clear cell nearby
+                goal_cell = None
+                for r in range(1, 12):
+                    for dx in range(-r, r + 1):
+                        for dy in (-r, r) if abs(dx) != r else range(-r, r + 1):
+                            cx, cy = int(mx) + dx, int(my) + dy
+                            if free(cx, cy) and clear(cx, cy):
+                                goal_cell = (cx, cy)
+                                break
+                        if goal_cell:
                             break
                     if goal_cell:
                         break
-                if goal_cell:
-                    break
             if goal_cell is None:
                 continue
             wx, wy = ox + goal_cell[0] * res, oy + goal_cell[1] * res
@@ -261,12 +267,15 @@ class AutoExplorer(Node):
                 f'known={known}')
             status = self.navigate(*goal_xy)
             self.spin_for(2)
+            grew = self.known_cells() - known
             self.get_logger().info(
-                f'  -> status={status} (4=SUCCEEDED), known={self.known_cells()}')
-            # Always blacklist a visited goal: if its frontier survived the
-            # visit (e.g. a sliver behind a wall), re-choosing the same spot
-            # would loop forever ("already there" instant-success trap).
-            blacklist.append(goal_xy)
+                f'  -> status={status} (4=SUCCEEDED), grew +{grew}')
+            # Blacklist only unproductive goals: failures and visits that
+            # revealed nothing. A goal whose trip grew the map stays reusable
+            # (a doorway may need several pushes) — permanent blacklisting of
+            # every visited goal is what starved the east/south-west rooms.
+            if status != 4 or grew < 30:
+                blacklist.append(goal_xy)
         self.get_logger().info(f'exploration finished, known={self.known_cells()}')
         self.save_map()
 
