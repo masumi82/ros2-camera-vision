@@ -7,6 +7,7 @@ from rclpy.action import ActionClient
 from nav2_msgs.action import NavigateToPose
 from geometry_msgs.msg import Twist
 from nav_msgs.msg import OccupancyGrid, Odometry
+from sensor_msgs.msg import LaserScan
 from slam_toolbox.srv import SaveMap
 from std_msgs.msg import String as StringMsg
 
@@ -21,16 +22,22 @@ class AutoExplorer(Node):
         self.declare_parameter('max_goals', 20)
         self.declare_parameter('clearance_cells', 5)   # 5 * 0.05m = 0.25m
         self.declare_parameter('min_goal_dist', 1.0)   # meters
-        self.declare_parameter('min_growth', 150)      # cells per goal
-        self.declare_parameter('dry_limit', 2)         # consecutive dry trips -> done
+        self.declare_parameter('min_growth', 150)      # (kept for compatibility)
+        self.declare_parameter('dry_limit', 2)         # (kept for compatibility)
+        self.declare_parameter('min_cluster', 8)       # frontier cells to count as a real opening
         self.declare_parameter('sweep_speed', 0.25)    # rad/s; slow keeps SLAM accurate
         self.declare_parameter('map_save_name',
                                '/home/m-horiuchi/ros2_ws/maps/auto_explored')
 
         self.map_msg = None
         self.pose = (0.0, 0.0)
+        self.yaw = 0.0
+        self.scan = None
         self.create_subscription(OccupancyGrid, '/map', self.on_map, 1)
         self.create_subscription(Odometry, '/odom', self.on_odom, 10)
+        from rclpy.qos import qos_profile_sensor_data
+        self.create_subscription(LaserScan, '/scan', self.on_scan,
+                                 qos_profile_sensor_data)
         self.nav = ActionClient(self, NavigateToPose, 'navigate_to_pose')
         self.saver = self.create_client(SaveMap, '/slam_toolbox/save_map')
         self.cmd_pub = self.create_publisher(Twist, '/cmd_vel', 10)
@@ -55,6 +62,45 @@ class AutoExplorer(Node):
 
     def on_odom(self, m):
         self.pose = (m.pose.pose.position.x, m.pose.pose.position.y)
+        q = m.pose.pose.orientation
+        self.yaw = math.atan2(2 * (q.w * q.z + q.x * q.y),
+                              1 - 2 * (q.y * q.y + q.z * q.z))
+
+    def on_scan(self, m):
+        self.scan = m
+
+    def ray_goal(self, blacklist=()):
+        """User's idea: head where the 360-degree lidar gets no echo.
+        A bundle of max-range rays = an opening (doorway / unexplored space).
+        Sensor-space frontier finding — catches openings the map-space
+        clustering misses."""
+        s = self.scan
+        if s is None:
+            return None
+        n = len(s.ranges)
+        far = [(r >= s.range_max * 0.95 or math.isinf(r)) for r in s.ranges]
+        # widest contiguous run of no-echo rays (wrap-around)
+        best_len, best_mid, run, start = 0, None, 0, 0
+        for i in range(2 * n):
+            if far[i % n]:
+                if run == 0:
+                    start = i
+                run += 1
+                if run > best_len:
+                    best_len, best_mid = run, (start + i) // 2 % n
+            else:
+                run = 0
+            if run >= n:      # everything is open
+                break
+        if best_mid is None or best_len < 5:   # need a real opening, not noise
+            return None
+        angle = s.angle_min + best_mid * s.angle_increment + self.yaw
+        step = 2.0            # advance 2 m into the opening
+        gx = self.pose[0] + step * math.cos(angle)
+        gy = self.pose[1] + step * math.sin(angle)
+        if any(math.dist((gx, gy), b) < 0.6 for b in blacklist):
+            return None
+        return (gx, gy)
 
     def spin_for(self, sec):
         end = time.time() + sec
@@ -64,43 +110,91 @@ class AutoExplorer(Node):
     def known_cells(self):
         return sum(1 for c in self.map_msg.data if c >= 0) if self.map_msg else 0
 
-    def pick_goal(self, min_d=None, blacklist=()):
+    def pick_goal(self, blacklist=()):
+        """Textbook frontier exploration: enumerate all frontier cells
+        (free cells touching unknown), cluster them, and head for the most
+        attractive cluster (big and near). Returns None when no frontier
+        clusters remain — which IS the map-complete condition."""
         m = self.map_msg
         if m is None:
             return None
         cl = int(self.get_parameter('clearance_cells').value or 5)
-        if min_d is None:
-            min_d = float(self.get_parameter('min_goal_dist').value or 1.0)
+        min_cluster = int(self.get_parameter('min_cluster').value or 8)
         info, data = m.info, m.data
         w, h, res = info.width, info.height, info.resolution
         ox, oy = info.origin.position.x, info.origin.position.y
         rx, ry = self.pose
 
+        def val(cx, cy):
+            return data[cy * w + cx] if 0 <= cx < w and 0 <= cy < h else 100
+
         def free(cx, cy):
-            return 0 <= cx < w and 0 <= cy < h and 0 <= data[cy * w + cx] <= 10
+            return 0 <= val(cx, cy) <= 10
+
+        # 1) all frontier cells: free, with an unknown 4-neighbour
+        frontier = set()
+        for cy in range(1, h - 1):
+            for cx in range(1, w - 1):
+                if free(cx, cy) and any(
+                        val(cx + dx, cy + dy) == -1
+                        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))):
+                    frontier.add((cx, cy))
+        if not frontier:
+            return None
+
+        # 2) cluster them (BFS over 8-neighbourhood)
+        clusters = []
+        seen = set()
+        for cell in frontier:
+            if cell in seen:
+                continue
+            stack, cluster = [cell], []
+            seen.add(cell)
+            while stack:
+                c = stack.pop()
+                cluster.append(c)
+                for dx in (-1, 0, 1):
+                    for dy in (-1, 0, 1):
+                        nb = (c[0] + dx, c[1] + dy)
+                        if nb in frontier and nb not in seen:
+                            seen.add(nb)
+                            stack.append(nb)
+            if len(cluster) >= min_cluster:
+                clusters.append(cluster)
+        if not clusters:
+            return None
+
+        # 3) goal per cluster: a clear free cell near its centroid;
+        #    score prefers big clusters that are close by
+        def clear(cx, cy):
+            return all(free(cx + dx, cy + dy)
+                       for dx in (-cl, 0, cl) for dy in (-cl, 0, cl))
 
         best, best_score = None, -1.0
-        for cy in range(cl, h - cl, 2):
-            for cx in range(cl, w - cl, 2):
-                if not free(cx, cy):
-                    continue
-                if not all(free(cx + dx, cy + dy)
-                           for dx in (-cl, 0, cl) for dy in (-cl, 0, cl)):
-                    continue
-                frontier = sum(
-                    1 for dx in (-cl - 2, 0, cl + 2) for dy in (-cl - 2, 0, cl + 2)
-                    if 0 <= cx + dx < w and 0 <= cy + dy < h
-                    and data[(cy + dy) * w + (cx + dx)] == -1)
-                wx, wy = ox + cx * res, oy + cy * res
-                d = math.dist((wx, wy), (rx, ry))
-                if d < min_d:
-                    continue
-                # avoid goals we already failed to reach
-                if any(math.dist((wx, wy), b) < 0.6 for b in blacklist):
-                    continue
-                score = frontier * 2.0 + d
-                if score > best_score:
-                    best_score, best = score, (wx, wy)
+        for cluster in clusters:
+            mx = sum(c[0] for c in cluster) / len(cluster)
+            my = sum(c[1] for c in cluster) / len(cluster)
+            goal_cell = None
+            for r in range(0, 15):          # search outward from the centroid
+                for dx in range(-r, r + 1):
+                    for dy in (-r, r) if abs(dx) != r else range(-r, r + 1):
+                        cx, cy = int(mx) + dx, int(my) + dy
+                        if free(cx, cy) and clear(cx, cy):
+                            goal_cell = (cx, cy)
+                            break
+                    if goal_cell:
+                        break
+                if goal_cell:
+                    break
+            if goal_cell is None:
+                continue
+            wx, wy = ox + goal_cell[0] * res, oy + goal_cell[1] * res
+            if any(math.dist((wx, wy), b) < 0.6 for b in blacklist):
+                continue
+            d = math.dist((wx, wy), (rx, ry))
+            score = len(cluster) / (1.0 + d)   # big and near wins
+            if score > best_score:
+                best_score, best = score, (wx, wy)
         return best
 
     def navigate(self, x, y, timeout=120):
@@ -139,37 +233,40 @@ class AutoExplorer(Node):
         if not self.nav.wait_for_server(timeout_sec=30):
             self.get_logger().error('Nav2 action server unavailable')
             return
-        self.spin_for(3)
-        self.look_around()          # seed the map before the first goal
-        self.spin_for(2)
-        known_before, dry = self.known_cells(), 0
+        self.spin_for(5)
         blacklist = []
+        empty_checks = 0
         for i in range(1, max_goals + 1):
             self.spin_for(3)
-            goal_xy = (self.pick_goal(blacklist=blacklist)
-                       or self.pick_goal(min_d=0.4, blacklist=blacklist))
+            goal_xy = self.pick_goal(blacklist=blacklist)
+            via = 'frontier'
             if goal_xy is None:
-                self.get_logger().info(f'[{i}] no reachable goal, sweeping again')
-                self.look_around(0.5)
+                # map-space says done — double-check in sensor space:
+                # head where the lidar gets no echo (user's suggestion)
+                goal_xy = self.ray_goal(blacklist=blacklist)
+                via = 'lidar-ray'
+            if goal_xy is None:
+                empty_checks += 1
+                if empty_checks >= 2:
+                    self.get_logger().info(
+                        'no frontiers and no open rays -> map complete')
+                    break
+                self.get_logger().info(f'[{i}] nothing found, re-checking...')
+                self.spin_for(4)
                 continue
+            empty_checks = 0
+            known = self.known_cells()
             self.get_logger().info(
-                f'[{i}/{max_goals}] goal ({goal_xy[0]:.2f},{goal_xy[1]:.2f}) '
-                f'known={known_before}')
+                f'[{i}/{max_goals}] {via} goal ({goal_xy[0]:.2f},{goal_xy[1]:.2f}) '
+                f'known={known}')
             status = self.navigate(*goal_xy)
             self.spin_for(2)
-            known = self.known_cells()
-            grew = known - known_before
-            known_before = known
-            self.get_logger().info(f'  -> status={status} (4=SUCCEEDED), grew +{grew}')
-            if status == 4:
-                # judge completeness only on journeys that actually happened
-                dry_limit = int(self.get_parameter('dry_limit').value or 2)
-                dry = dry + 1 if grew < min_growth else 0
-                if dry >= dry_limit:
-                    self.get_logger().info('map stopped growing -> complete')
-                    break
-            else:
-                blacklist.append(goal_xy)
+            self.get_logger().info(
+                f'  -> status={status} (4=SUCCEEDED), known={self.known_cells()}')
+            # Always blacklist a visited goal: if its frontier survived the
+            # visit (e.g. a sliver behind a wall), re-choosing the same spot
+            # would loop forever ("already there" instant-success trap).
+            blacklist.append(goal_xy)
         self.get_logger().info(f'exploration finished, known={self.known_cells()}')
         self.save_map()
 
