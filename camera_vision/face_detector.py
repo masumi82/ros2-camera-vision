@@ -3,7 +3,7 @@ import os
 import rclpy
 from rclpy.node import Node
 from sensor_msgs.msg import Image
-from std_msgs.msg import Int32
+from std_msgs.msg import Int32, String
 from cv_bridge import CvBridge
 import cv2
 
@@ -42,6 +42,9 @@ class FaceDetector(Node):
             Image, input_topic, self.on_image, 10)
         self.annotated_pub = self.create_publisher(Image, '/image_annotated', 10)
         self.count_pub = self.create_publisher(Int32, '/face_count', 10)
+        # Same summary format as object_detector, so detection_monitor can
+        # watch this node too (watch_class:=face).
+        self.summary_pub = self.create_publisher(String, '/detections', 10)
 
         self.get_logger().info(
             f'listening on {input_topic}, publishing /image_annotated and /face_count')
@@ -66,6 +69,10 @@ class FaceDetector(Node):
         count = Int32()
         count.data = len(faces)
         self.count_pub.publish(count)
+
+        summary = String()
+        summary.data = ', '.join(['face'] * len(faces))
+        self.summary_pub.publish(summary)
 
         self.frame_count += 1
         if self.frame_count % 30 == 0:

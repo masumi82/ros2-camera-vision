@@ -117,6 +117,41 @@ ros2 run camera_vision detection_monitor   # person検出でスナップショ�
 ros2 run rqt_image_view rqt_image_view     # /image_detections を選択
 ```
 
+### スタンドアロン運用(Piを自立した見守りロボットにする)
+
+PCなしでPi単体で完結する構成(`robot.launch.py`)。カメラ→顔検出→イベント記録をすべてPi上で実行し、systemdで**電源ONだけで自動起動**します。YOLOはPi 4Bには重い(実測0.9fps)ため、Pi単体では軽量なHaar顔検出を採用しています。
+
+```bash
+# Pi上で(手動起動の場合)
+ros2 launch camera_vision robot.launch.py
+# 顔を検出すると ~/robot_events/ にスナップショットが自動保存される
+```
+
+ブート時自動起動(systemd)の例:
+
+```ini
+# /etc/systemd/system/robot-vision.service
+[Unit]
+Description=Camera vision watch robot (ROS 2 standalone pipeline)
+After=network-online.target
+
+[Service]
+Type=simple
+User=<あなたのユーザー名>
+ExecStart=/bin/bash -c "source /opt/ros/humble/setup.bash && source /home/<ユーザー名>/ros2_ws/install/setup.bash && export ROS_DOMAIN_ID=0 && exec ros2 launch camera_vision robot.launch.py"
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo systemctl daemon-reload && sudo systemctl enable --now robot-vision.service
+```
+
+実測: 再起動→約1分でログイン不要・全自動で稼働再開(カメラ15fps、Haar顔検出約12fps)。※連続稼働で80°C超になるため**ヒートシンク/ファン推奨**。
+
 ## ハマりどころ(実際に踏んだ罠と解決)
 
 詳細は [docs/ros2-guide.html](docs/ros2-guide.html)(学習ハンドブック・図解付き)参照。

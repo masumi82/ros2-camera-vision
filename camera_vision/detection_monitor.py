@@ -19,10 +19,12 @@ class DetectionMonitor(Node):
         super().__init__('detection_monitor')
         self.declare_parameter('watch_class', 'person')
         self.declare_parameter('cooldown_sec', 10.0)
+        self.declare_parameter('image_topic', '/image_detections')
         self.declare_parameter('save_dir',
                                os.path.expanduser('~/ros2_ws/detections'))
         self.watch = str(self.get_parameter('watch_class').value)
         self.cooldown = float(self.get_parameter('cooldown_sec').value or 10.0)
+        image_topic = str(self.get_parameter('image_topic').value)
         self.save_dir = str(self.get_parameter('save_dir').value)
         os.makedirs(self.save_dir, exist_ok=True)
 
@@ -31,7 +33,7 @@ class DetectionMonitor(Node):
         self.last_event_time = 0.0
 
         self.create_subscription(String, '/detections', self.on_summary, 10)
-        self.create_subscription(Image, '/image_detections', self.on_image, 1)
+        self.create_subscription(Image, image_topic, self.on_image, 1)
         self.event_pub = self.create_publisher(String, '/detection_events', 10)
 
         self.get_logger().info(
